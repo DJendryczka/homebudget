@@ -5,6 +5,8 @@ import { useI18n } from "../i18n";
 import { CATEGORY_KEYS } from "../categories";
 import { useRecurring } from "../useRecurring";
 import { amountForInput, formatMoney, parseAmount } from "../format";
+import TypeOptions from "./TypeOptions";
+import { amountClass, signOf } from "../txType";
 import "../recurring.css";
 
 function currentMonth() {
@@ -116,8 +118,8 @@ function RecurringSettings({ homeId }) {
                   {t.categories[entry.category] || entry.category} · {t.dayLabel} {entry.day}
                 </span>
               </div>
-              <span className={`recurring-amount ${entry.type === "income" ? "money-in" : "money-out"}`}>
-                {entry.type === "income" ? "+" : "−"}
+              <span className={`recurring-amount ${amountClass(entry)}`}>
+                {signOf(entry)}
                 {formatMoney(entry.amount, lang, { currency: true })}
               </span>
               <div className="row-actions">
@@ -153,8 +155,7 @@ function RecurringSettings({ homeId }) {
           ))}
         </select>
         <select value={form.type} onChange={set("type")}>
-          <option value="expense">{t.expense}</option>
-          <option value="income">{t.income}</option>
+          <TypeOptions t={t} />
         </select>
         <label className="recurring-day">
           <span>{t.dayOfMonth}</span>

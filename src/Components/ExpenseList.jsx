@@ -7,6 +7,8 @@ import { CATEGORY_KEYS } from "../categories";
 import { spentByCategory, sumByType } from "../totals";
 import { amountForInput, formatMoney, parseAmount } from "../format";
 import BudgetBars from "./BudgetBars";
+import TypeOptions from "./TypeOptions";
+import { amountClass, signOf, typeLabel } from "../txType";
 import RecurringDue from "./RecurringDue";
 import { useRecurring } from "../useRecurring";
 import "./../edit-row.css";
@@ -34,7 +36,10 @@ function EditRow({ exp, onCancel, onSave }) {
       setInvalid(true);
       return;
     }
-    onSave({ description: description.trim(), amount: value, category, type, date });
+    const next = { description: description.trim(), amount: value, category, type, date };
+    // When it becomes a transfer: keep the direction (an expense went "out", income came "in")
+    if (type === "transfer") next.direction = exp.direction || (exp.type === "income" ? "in" : "out");
+    onSave(next);
   };
 
   return (
@@ -56,8 +61,7 @@ function EditRow({ exp, onCancel, onSave }) {
       </td>
       <td className="c-type">
         <select value={type} onChange={(event) => setType(event.target.value)}>
-          <option value="expense">{t.expense}</option>
-          <option value="income">{t.income}</option>
+          <TypeOptions t={t} />
         </select>
       </td>
       <td className="c-amount">
@@ -111,6 +115,7 @@ function ExpenseList({ homeId, budgets = {} }) {
   const totalIncome = sumByType(currentExpenses, "income");
   const totalExpense = sumByType(currentExpenses, "expense");
   const balance = totalIncome - totalExpense;
+  const totalTransfers = sumByType(currentExpenses, "transfer");
   const money = (value) => formatMoney(value, lang, { currency: true });
 
   // Search and filter – only affect the list; the tiles and budgets show the whole month
@@ -173,6 +178,10 @@ function ExpenseList({ homeId, budgets = {} }) {
           <strong>{money(balance)}</strong>
         </div>
       </div>
+
+      {totalTransfers > 0 ? (
+        <p className="transfers-note">⇄ {t.transfersNote.replace("{amount}", money(totalTransfers))}</p>
+      ) : null}
 
       <BudgetBars budgets={budgets} spent={spentByCategory(currentExpenses)} />
 
@@ -262,12 +271,12 @@ function ExpenseList({ homeId, budgets = {} }) {
                   </td>
                   <td className="c-cat">{t.categories[exp.category] || exp.category}</td>
                   <td className="c-type">
-                    <span className={`tag ${exp.type === "income" ? "tag-in" : "tag-out"}`}>
-                      {exp.type === "income" ? t.income : t.expense}
+                    <span className={`tag tag-${exp.type === "income" ? "in" : exp.type === "transfer" ? "transfer" : "out"}`}>
+                      {typeLabel(exp.type, t)}
                     </span>
                   </td>
-                  <td className={`c-amount ${exp.type === "income" ? "money-in" : "money-out"}`}>
-                    {exp.type === "income" ? "+" : "−"}
+                  <td className={`c-amount ${amountClass(exp)}`}>
+                    {signOf(exp)}
                     {money(exp.amount)}
                   </td>
                   <td className="c-actions">

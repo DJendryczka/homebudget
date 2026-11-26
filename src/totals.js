@@ -1,4 +1,4 @@
-// Sum of the amounts of a given type ("income" / "expense").
+// Sum of the amounts of a given type ("income" / "expense" / "transfer").
 export function sumByType(list, type) {
   return list.filter((item) => item.type === type).reduce((total, item) => total + item.amount, 0);
 }

@@ -4,6 +4,7 @@ import { auth, db } from "../firebase";
 import { useI18n } from "../i18n";
 import { dateInMonth, dueInMonth } from "../useRecurring";
 import { LOCALES, amountForInput, parseAmount } from "../format";
+import { amountClass, signOf } from "../txType";
 import "../recurring.css";
 
 function currentMonth() {
@@ -48,6 +49,7 @@ function RecurringDue({ homeId, monthKey, recurring, items }) {
           category: entry.category,
           type: entry.type,
           date: dateInMonth(monthKey, entry.day),
+          ...(entry.type === "transfer" ? { direction: "out" } : {}),
           createdAt: new Date(),
           createdBy: auth.currentUser.uid,
           recurringId: entry.id,
@@ -99,8 +101,8 @@ function RecurringDue({ homeId, monthKey, recurring, items }) {
                 {t.categories[entry.category] || entry.category} · {shortDate(dateInMonth(monthKey, entry.day))}
               </span>
             </div>
-            <label className={`due-amount ${entry.type === "income" ? "money-in" : "money-out"}`}>
-              <span aria-hidden="true">{entry.type === "income" ? "+" : "−"}</span>
+            <label className={`due-amount ${amountClass(entry)}`}>
+              <span aria-hidden="true">{signOf(entry).trim()}</span>
               <input
                 type="text"
                 inputMode="decimal"

@@ -7,6 +7,8 @@ const TEXT_COLUMNS = ["text", "beskrivning", "rubrik", "specifikation", "mottaga
 const AMOUNT_COLUMNS = ["belopp", "amount", "summa"];
 const TYPE_COLUMNS = ["typ", "transaktionstyp", "type"];
 
+import { flowOf } from "./txType.js";
+
 // ---------- Reading the file ----------
 
 // Bank files are UTF-8 or Windows-1252 (older exports) – try UTF-8 first.
@@ -163,6 +165,9 @@ export function parseBankCsv(text) {
       description,
       amount,
       type: signed < 0 ? "expense" : "income",
+      // Type based on the sign alone; the row can later become a "transfer"
+      baseType: signed < 0 ? "expense" : "income",
+      direction: signed < 0 ? "out" : "in",
       bankType,
       key: merchantKey(description),
       importId: `${base}|${seen[base]}`,
@@ -239,6 +244,21 @@ const RULES = [
   [/systembolaget|\bbio\b|filmstaden|steam|playstation|xbox|nintendo|ticketmaster|liseberg/, "Entertainment"],
 ];
 
+// Obvious transfers between your own accounts / loan payouts – not counted
+// as income or expenses. Everything else you mark yourself with the ⇄ toggle.
+const TRANSFER_RULES = /^överföring|^overforing|^revolut|utbetalning lån|utbetalning lan|^egen överföring/;
+
+/**
+ * Suggested type: a learned rule (typeRules[key] = true -> transfer, false -> not),
+ * otherwise the built-in rules, otherwise based on the sign.
+ */
+export function suggestType(row, typeRules = {}) {
+  if (typeRules[row.key] === true) return "transfer";
+  if (typeRules[row.key] === false) return row.baseType;
+  const texts = [row.key, cleanText(row.description).toLowerCase()];
+  return texts.some((text) => TRANSFER_RULES.test(text)) ? "transfer" : row.baseType;
+}
+
 /** Suggested category for a row: first a learned rule, then the built-in ones. */
 export function suggestCategory(row, learned = {}) {
   if (learned[row.key]) return learned[row.key];
@@ -246,7 +266,7 @@ export function suggestCategory(row, learned = {}) {
   // so that "Okq8", "St1" or "Hi3g" are matched too.
   const texts = [row.key, cleanText(row.description).toLowerCase()];
   for (const [pattern, category, onlyType] of RULES) {
-    if (onlyType && onlyType !== row.type) continue;
+    if (onlyType && onlyType !== (row.baseType || row.type)) continue;
     if (texts.some((text) => pattern.test(text))) return category;
   }
   return "Other";
@@ -265,18 +285,18 @@ function dayNumber(iso) {
  * Marks rows that are already in the app:
  *  - "existing": imported before (same importId)
  *  - "possible": a transaction you added by hand (or from the recurring list) with the same
- *    amount and type, at most 4 days away – the bank often books a day or a few later.
+ *    amount and direction (in/out), at most 4 days away – the bank often books a day or a few later.
  *    Each such transaction can only "use up" one row.
  */
 export function markDuplicates(rows, items) {
   const imported = new Set(items.filter((item) => item.importId).map((item) => item.importId));
   const manual = items
     .filter((item) => !item.importId)
-    .map((item) => ({ key: `${item.amount.toFixed(2)}|${item.type}`, day: dayNumber(item.date), used: false }));
+    .map((item) => ({ key: `${item.amount.toFixed(2)}|${flowOf(item)}`, day: dayNumber(item.date), used: false }));
 
   return rows.map((row) => {
     if (imported.has(row.importId)) return { ...row, duplicate: "existing" };
-    const key = `${row.amount.toFixed(2)}|${row.type}`;
+    const key = `${row.amount.toFixed(2)}|${row.direction}`;
     const day = dayNumber(row.date);
     const match = manual
       .filter((item) => !item.used && item.key === key && Math.abs(item.day - day) <= POSSIBLE_WINDOW_DAYS)

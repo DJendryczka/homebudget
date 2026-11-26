@@ -4,6 +4,7 @@ import { collection, addDoc } from "firebase/firestore";
 import { useI18n } from "../i18n";
 import { CATEGORY_KEYS } from "../categories";
 import { parseAmount } from "../format";
+import TypeOptions from "./TypeOptions";
 
 
 function today() {
@@ -42,6 +43,7 @@ function AddExpense({ homeId }) {
       category,
       type,
       date,
+      ...(type === "transfer" ? { direction: "out" } : {}),
       createdAt: new Date(),
       createdBy: auth.currentUser.uid,
     }).catch((err) => {
@@ -88,8 +90,7 @@ function AddExpense({ homeId }) {
           ))}
         </select>
         <select value={type} onChange={(e) => setType(e.target.value)}>
-          <option value="expense">{t.expense}</option>
-          <option value="income">{t.income}</option>
+          <TypeOptions t={t} />
         </select>
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         <button type="submit">

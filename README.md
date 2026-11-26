@@ -7,7 +7,8 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
 
 - **Google sign-in** with manual approval: new users wait until the admin approves them
 - **Shared home**: transactions and budgets belong to a home, not to a single person
-- **Transactions**: income and expenses with category and date, editing and deletion
+- **Transactions**: income, expenses and **transfers** (⇄, money moved between your own accounts –
+  not counted as income or expenses) with category and date, editing and deletion
 - **Monthly budgets** per category with progress bars
 - **Recurring transactions** (rent, electricity, salary…): defined once in Settings; each month they
   show up under Month as a "To add" list – adjust the amount, add one or all, or skip
@@ -60,9 +61,9 @@ Security rules are in [`firestore.rules`](firestore.rules).
 |---|---|
 | `accessRequests/{uid}` | Access request, `status`: `pending` / `approved` / `denied` |
 | `users/{uid}` | Profile and `homeId` |
-| `homes/{homeId}` | Home name, owner, `budgets` per category |
+| `homes/{homeId}` | Home name, owner, `budgets` per category, learned import rules (`categoryRules`, `typeRules`) |
 | `homes/{homeId}/members/{uid}` | Members of the home |
-| `homes/{homeId}/expenses/{id}` | Transactions (`recurringId` if added from a recurring item) |
+| `homes/{homeId}/expenses/{id}` | Transactions: `type` expense / income / transfer (+ `direction` in/out), `recurringId`, `importId` |
 | `homes/{homeId}/recurring/{id}` | Recurring transactions: amount, category, `day` of month, `skippedMonths` |
 
 ## Structure

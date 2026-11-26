@@ -5,7 +5,8 @@ import { useI18n } from "../i18n";
 import { useExpenses } from "../useExpenses";
 import { CATEGORY_KEYS } from "../categories";
 import { LOCALES, formatMoney } from "../format";
-import { decodeFile, markDuplicates, parseBankCsv, suggestCategory } from "../bankImport";
+import { decodeFile, markDuplicates, parseBankCsv, suggestCategory, suggestType } from "../bankImport";
+import { amountClass, signOf } from "../txType";
 import "../bank-import.css";
 
 const BATCH_SIZE = 400; // Firestore allows max 500 writes per batch
@@ -25,6 +26,7 @@ function BankImport({ homeId }) {
   const [rows, setRows] = useState([]);
   const [month, setMonth] = useState("all");
   const [learned, setLearned] = useState({});
+  const [learnedTypes, setLearnedTypes] = useState({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null); // { kind: "ok" | "error" | "info", text }
   const [pending, setPending] = useState(0);
@@ -45,6 +47,7 @@ function BankImport({ homeId }) {
     setRows([]);
     setMonth("all");
     setLearned({});
+    setLearnedTypes({});
     setNotice(null);
     setPending(0);
     if (fileRef.current) fileRef.current.value = "";
@@ -65,14 +68,18 @@ function BankImport({ homeId }) {
 
       const homeSnap = await getDoc(doc(db, "homes", homeId));
       const rules = homeSnap.exists() ? homeSnap.data().categoryRules || {} : {};
+      const typeRules = homeSnap.exists() ? homeSnap.data().typeRules || {} : {};
       setLearned(rules);
+      setLearnedTypes(typeRules);
       setPending(parsed.skippedPending);
 
       const next = markDuplicates(parsed.rows, items).map((row) => ({
         ...row,
+        type: suggestType(row, typeRules),
         category: suggestCategory(row, rules),
         selected: !row.duplicate,
         changed: false,
+        changedType: false,
       }));
       setRows(next);
       // Start with the latest month – "All months" is one click away
@@ -105,6 +112,20 @@ function BankImport({ homeId }) {
     );
   };
 
+  // ⇄ – transfer between your own accounts (not counted). Also applies to other rows
+  // from the same place that you haven't changed yourself.
+  const toggleTransfer = (target) => {
+    const makeTransfer = target.type !== "transfer";
+    setRows((current) =>
+      current.map((row) => {
+        const type = makeTransfer ? "transfer" : row.baseType;
+        if (row.importId === target.importId) return { ...row, type, changedType: true };
+        if (row.key === target.key && !row.changedType && row.duplicate !== "existing") return { ...row, type };
+        return row;
+      })
+    );
+  };
+
   const selectVisible = (value) => {
     const ids = new Set(visible.filter((row) => row.duplicate !== "existing").map((row) => row.importId));
     setRows((current) => current.map((row) => (ids.has(row.importId) ? { ...row, selected: value } : row)));
@@ -124,6 +145,7 @@ function BankImport({ homeId }) {
             category: row.category,
             type: row.type,
             date: row.date,
+            ...(row.type === "transfer" ? { direction: row.direction } : {}),
             createdAt: new Date(),
             createdBy: auth.currentUser.uid,
             importId: row.importId,
@@ -139,9 +161,20 @@ function BankImport({ homeId }) {
         .forEach((row) => {
           changes[row.key] = row.category;
         });
-      if (Object.keys(changes).length > 0) {
-        await setDoc(doc(db, "homes", homeId), { categoryRules: changes }, { merge: true });
+      const typeChanges = {};
+      rows
+        .filter((row) => row.changedType && row.key)
+        .forEach((row) => {
+          const isTransfer = row.type === "transfer";
+          if (learnedTypes[row.key] !== isTransfer) typeChanges[row.key] = isTransfer;
+        });
+      const update = {};
+      if (Object.keys(changes).length > 0) update.categoryRules = changes;
+      if (Object.keys(typeChanges).length > 0) update.typeRules = typeChanges;
+      if (Object.keys(update).length > 0) {
+        await setDoc(doc(db, "homes", homeId), update, { merge: true });
         setLearned({ ...learned, ...changes });
+        setLearnedTypes({ ...learnedTypes, ...typeChanges });
       }
 
       const done = new Set(selected.map((row) => row.importId));
@@ -199,6 +232,7 @@ function BankImport({ homeId }) {
         <>
           {pending > 0 ? <p className="import-meta">{fill(t.importPending, pending)}</p> : null}
           <p className="import-meta">{t.importLearn}</p>
+          <p className="import-meta">⇄ = {t.transferToggle}</p>
 
           <div className="import-toolbar">
             <select value={month} onChange={(event) => setMonth(event.target.value)}>
@@ -243,10 +277,22 @@ function BankImport({ homeId }) {
                     ) : null}
                   </span>
                 </div>
-                <span className={`import-amount ${row.type === "income" ? "money-in" : "money-out"}`}>
-                  {row.type === "income" ? "+" : "−"}
+                <span className={`import-amount ${amountClass(row)}`}>
+                  {signOf(row)}
+                  {row.type === "transfer" ? (row.direction === "in" ? "+" : "−") : ""}
                   {formatMoney(row.amount, lang, { currency: true })}
                 </span>
+                <button
+                  type="button"
+                  className={`import-swap ${row.type === "transfer" ? "on" : ""}`}
+                  aria-pressed={row.type === "transfer"}
+                  title={t.transferToggle}
+                  aria-label={`${t.transferToggle}: ${row.description}`}
+                  disabled={row.duplicate === "existing"}
+                  onClick={() => toggleTransfer(row)}
+                >
+                  ⇄
+                </button>
                 <select
                   className={row.category === "Other" ? "uncat" : ""}
                   value={row.category}

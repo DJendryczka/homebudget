@@ -254,6 +254,16 @@
   color: #9a3412;
 }
 
+/* Transfer between your own accounts – neutral, because it doesn't count */
+.tag-transfer {
+  background: #ece7df;
+  color: #6b5e52;
+}
+
+.money-transfer {
+  color: #8a7968;
+}
+
 .danger {
   background: transparent;
   color: #9a3412;

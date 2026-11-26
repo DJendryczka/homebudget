@@ -39,6 +39,7 @@ export function useExpenses(homeId) {
             year: date.slice(0, 4),
             recurringId: data.recurringId || null,
             importId: data.importId || null,
+            direction: data.direction || null,
             pending: docSnap.metadata.hasPendingWrites,
           };
         });
