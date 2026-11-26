@@ -5,6 +5,7 @@ import { spentByCategory, sumByCategory, sumByType } from "../totals";
 import BudgetBars from "./BudgetBars";
 import { LOCALES, formatMoney, monthRange } from "../format";
 import { compareWithAverage } from "../history";
+import PlanCard from "./PlanCard";
 import "../budget-ui.css";
 import "../compare.css";
 import "../dashboard.css";
@@ -130,6 +131,8 @@ function Overview({ homeId, homeName, budgets = {} }) {
           ))}
         </select>
       </div>
+
+      <PlanCard homeId={homeId} items={items} budgets={budgets} />
 
       <div className="dash-top">
         <div className="dash-card">

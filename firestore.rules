@@ -121,13 +121,19 @@ service cloud.firestore {
       // Członek może zmienić nazwę, budżety i zapamiętane kategorie z importu – nic więcej
       // (np. nie przejmie ownerUid).
       allow update: if isMember(homeId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "budgets", "categoryRules", "typeRules"])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "budgets", "categoryRules", "typeRules", "balance"])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 60
         && (!("budgets" in request.resource.data) || request.resource.data.budgets is map)
         && (!("categoryRules" in request.resource.data) || request.resource.data.categoryRules is map)
-        && (!("typeRules" in request.resource.data) || request.resource.data.typeRules is map);
+        && (!("typeRules" in request.resource.data) || request.resource.data.typeRules is map)
+        && (!("balance" in request.resource.data) || (
+              request.resource.data.balance is map
+              && request.resource.data.balance.amount is number
+              && request.resource.data.balance.date is string
+              && request.resource.data.balance.date.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+              && request.resource.data.balance.source in ["import", "manual"]));
 
       allow delete: if false;
 

@@ -6,6 +6,7 @@ const DATE_COLUMNS = ["datum", "bokföringsdag", "bokforingsdag", "transaktionsd
 const TEXT_COLUMNS = ["text", "beskrivning", "rubrik", "specifikation", "mottagare", "namn", "description", "referens"];
 const AMOUNT_COLUMNS = ["belopp", "amount", "summa"];
 const TYPE_COLUMNS = ["typ", "transaktionstyp", "type"];
+const BALANCE_COLUMNS = ["saldo", "bokfört saldo", "bokfort saldo", "behållning", "balance"];
 
 import { flowOf } from "./txType.js";
 
@@ -104,7 +105,7 @@ export function merchantKey(text) {
 }
 
 /**
- * Parses a CSV file. Returns { rows, skippedPending, error }.
+ * Parses a CSV file. Returns { rows, skippedPending, latestBalance, error }.
  * Each row: { date, description, amount (always > 0), type, bankType, key, importId }
  */
 export function parseBankCsv(text) {
@@ -126,6 +127,7 @@ export function parseBankCsv(text) {
         amount,
         text: findColumn(header, TEXT_COLUMNS),
         type: findColumn(header, TYPE_COLUMNS),
+        balance: findColumn(header, BALANCE_COLUMNS),
       };
       headerIndex = i;
       break;
@@ -136,6 +138,8 @@ export function parseBankCsv(text) {
   const rows = [];
   const seen = {};
   let skippedPending = 0;
+  // The account balance after the newest booked transaction (if the file has a balance column)
+  let latestBalance = null;
 
   for (const line of lines.slice(headerIndex + 1)) {
     const cells = splitLine(line, delimiter);
@@ -150,6 +154,15 @@ export function parseBankCsv(text) {
     const date = parseBankDate(cells[columns.date]);
     const signed = parseBankAmount(cells[columns.amount]);
     if (!date || signed === null || signed === 0) continue;
+
+    if (columns.balance !== -1) {
+      const balance = parseBankAmount(cells[columns.balance]);
+      // Newest date wins; on the same date the first row in the file
+      // (banks list the newest transaction first)
+      if (balance !== null && (!latestBalance || date > latestBalance.date)) {
+        latestBalance = { amount: balance, date };
+      }
+    }
 
     const description = cleanText(columns.text !== -1 ? cells[columns.text] : bankType) || "–";
     const amount = Math.abs(signed);
@@ -174,7 +187,7 @@ export function parseBankCsv(text) {
     });
   }
 
-  return { rows, skippedPending, error: rows.length === 0 ? "rows" : null };
+  return { rows, skippedPending, latestBalance, error: rows.length === 0 ? "rows" : null };
 }
 
 // ---------- Categories ----------

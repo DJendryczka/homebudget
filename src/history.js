@@ -26,15 +26,16 @@ function monthsWithData(items, months) {
 /**
  * Average expense per category over the given months.
  * cutoffDay: only count days 1..cutoffDay of each month (to compare "so far this month").
+ * type: "expense" (default) or "income".
  */
-export function averageByCategory(items, months, cutoffDay = null) {
+export function averageByCategory(items, months, cutoffDay = null, type = "expense") {
   const used = monthsWithData(items, months);
   if (used.length === 0) return { averages: {}, total: 0, months: [] };
 
   const sums = {};
   let total = 0;
   items
-    .filter((item) => item.type === "expense" && used.includes(item.monthKey))
+    .filter((item) => item.type === type && used.includes(item.monthKey))
     .filter((item) => cutoffDay === null || Number(item.date.slice(8, 10)) <= cutoffDay)
     .forEach((item) => {
       sums[item.category] = (sums[item.category] || 0) + item.amount;

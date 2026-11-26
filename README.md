@@ -16,6 +16,11 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
 - **Bank import (CSV)**: tested with ICA Banken (also recognises the usual Swedbank/Handelsbanken/SEB/Nordea
   column names). Preview with suggested categories, pending amounts skipped, already imported rows and
   possible duplicates unchecked. Categories you change are remembered per home (`categoryRules`)
+- **Planning** (Overview): *left to spend until payday* – account balance (from the bank import's
+  Saldo column or entered by hand) minus recurring bills before the next payday (from the recurring
+  salary or the history, moved to the Friday before on weekends and to 23 Dec at Christmas), per day;
+  and a *forecast for the month* – the month so far plus what usually comes in the rest of the month
+  (history) or recurring items still due, with budget warnings
 - **Overview**: "Compared with average" – the month's expenses per category against the 3 months
   before (for the current month only up to today's date, in both); yearly totals, savings pots (Sparande, Pension, Buffertkonto), monthly chart,
   where the money goes, and a side-by-side comparison of two months
@@ -63,7 +68,7 @@ Security rules are in [`firestore.rules`](firestore.rules).
 |---|---|
 | `accessRequests/{uid}` | Access request, `status`: `pending` / `approved` / `denied` |
 | `users/{uid}` | Profile and `homeId` |
-| `homes/{homeId}` | Home name, owner, `budgets` per category, learned import rules (`categoryRules`, `typeRules`) |
+| `homes/{homeId}` | Home name, owner, `budgets` per category, learned import rules (`categoryRules`, `typeRules`), account `balance` {amount, date, source} |
 | `homes/{homeId}/members/{uid}` | Members of the home |
 | `homes/{homeId}/expenses/{id}` | Transactions: `type` expense / income / transfer (+ `direction` in/out), `recurringId`, `importId` |
 | `homes/{homeId}/recurring/{id}` | Recurring transactions: amount, category, `day` of month, `skippedMonths` |
@@ -77,6 +82,8 @@ src/
   totals.js            sums per type / category
   bankImport.js        CSV parsing, category rules and duplicate detection for bank imports
   history.js           averages over past months, budget suggestions, month vs average
+  plan.js              payday, balance, bills before payday, safe to spend, month forecast
+  recurringMath.js     dates and "what is still due" for recurring items (also matches imported rows)
   txType.js            expense / income / transfer helpers
   useExpenses.js       live list of transactions for a home
   useRecurring.js      live list of recurring transactions + what is due in a month

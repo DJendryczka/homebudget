@@ -27,6 +27,8 @@ function BankImport({ homeId }) {
   const [month, setMonth] = useState("all");
   const [learned, setLearned] = useState({});
   const [learnedTypes, setLearnedTypes] = useState({});
+  const [fileBalance, setFileBalance] = useState(null); // balance from the file
+  const [savedBalance, setSavedBalance] = useState(null); // balance already on the home
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null); // { kind: "ok" | "error" | "info", text }
   const [pending, setPending] = useState(0);
@@ -48,6 +50,8 @@ function BankImport({ homeId }) {
     setMonth("all");
     setLearned({});
     setLearnedTypes({});
+    setFileBalance(null);
+    setSavedBalance(null);
     setNotice(null);
     setPending(0);
     if (fileRef.current) fileRef.current.value = "";
@@ -71,6 +75,8 @@ function BankImport({ homeId }) {
       const typeRules = homeSnap.exists() ? homeSnap.data().typeRules || {} : {};
       setLearned(rules);
       setLearnedTypes(typeRules);
+      setFileBalance(parsed.latestBalance);
+      setSavedBalance(homeSnap.exists() ? homeSnap.data().balance || null : null);
       setPending(parsed.skippedPending);
 
       const next = markDuplicates(parsed.rows, items).map((row) => ({
@@ -171,10 +177,15 @@ function BankImport({ homeId }) {
       const update = {};
       if (Object.keys(changes).length > 0) update.categoryRules = changes;
       if (Object.keys(typeChanges).length > 0) update.typeRules = typeChanges;
+      // The account balance from the file – only if it is newer than the one already saved
+      if (fileBalance && (!savedBalance || fileBalance.date >= savedBalance.date)) {
+        update.balance = { amount: fileBalance.amount, date: fileBalance.date, source: "import" };
+      }
       if (Object.keys(update).length > 0) {
         await setDoc(doc(db, "homes", homeId), update, { merge: true });
         setLearned({ ...learned, ...changes });
         setLearnedTypes({ ...learnedTypes, ...typeChanges });
+        if (update.balance) setSavedBalance(update.balance);
       }
 
       const done = new Set(selected.map((row) => row.importId));

@@ -35,19 +35,5 @@ export function useRecurring(homeId) {
   return { recurring };
 }
 
-// "2026-02" + day 31 -> "2026-02-28" (the day is clamped to the month's length).
-export function dateInMonth(monthKey, day) {
-  const [year, month] = monthKey.split("-").map(Number);
-  const last = new Date(year, month, 0).getDate();
-  return `${monthKey}-${String(Math.min(day, last)).padStart(2, "0")}`;
-}
-
-// Recurring items still waiting to be added in the given month.
-export function dueInMonth(recurring, items, monthKey) {
-  return recurring.filter(
-    (entry) =>
-      entry.startMonth <= monthKey &&
-      !entry.skippedMonths.includes(monthKey) &&
-      !items.some((item) => item.recurringId === entry.id && item.monthKey === monthKey)
-  );
-}
+// Pure date helpers live in recurringMath.js (no Firebase there, easy to test)
+export { dateInMonth, dueInMonth } from "./recurringMath.js";
