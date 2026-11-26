@@ -19,6 +19,21 @@ export function parseAmount(text) {
   return value > 0 ? value : null;
 }
 
+// ["2026-10", "2026-09"] -> "sep.–okt. 2026" (short month names, oldest first)
+export function monthRange(keys, lang) {
+  if (keys.length === 0) return "";
+  const sorted = [...keys].sort();
+  const label = (key, withYear) => {
+    const [year, month] = key.split("-").map(Number);
+    return new Date(year, month - 1, 1).toLocaleString(LOCALES[lang] || "sv-SE", {
+      month: "short",
+      ...(withYear ? { year: "numeric" } : {}),
+    });
+  };
+  if (sorted.length === 1) return label(sorted[0], true);
+  return `${label(sorted[0], false)}–${label(sorted[sorted.length - 1], true)}`;
+}
+
 // Amount for the input field when editing (comma in sv/pl).
 export function amountForInput(value, lang) {
   const text = Number.isInteger(value) ? String(value) : Number(value).toFixed(2);

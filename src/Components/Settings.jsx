@@ -6,6 +6,9 @@ import { auth, db } from "../firebase";
 import { LangSwitch, useI18n } from "../i18n";
 import { BUDGET_KEYS } from "../categories";
 import RecurringSettings from "./RecurringSettings";
+import { useExpenses } from "../useExpenses";
+import { suggestBudgets } from "../history";
+import { monthRange } from "../format";
 import "../save-notice.css";
 import "../budget-ui.css";
 
@@ -21,7 +24,9 @@ function fromBudgets(budgets) {
 }
 
 function Settings({ homeId, homeName, budgets, onRename, onBudgets }) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const { items } = useExpenses(homeId);
+  const [suggestNote, setSuggestNote] = useState("");
   const [name, setName] = useState(homeName && homeName !== "Home" ? homeName : "");
   const [limits, setLimits] = useState(() => fromBudgets(budgets));
   const [status, setStatus] = useState("idle");
@@ -132,6 +137,32 @@ function Settings({ homeId, homeName, budgets, onRename, onBudgets }) {
       <form className="setting setting-wide" onSubmit={saveBudgets}>
         <label>{t.budgets}</label>
         <p className="home-label">{t.budgetHint}</p>
+        <div className="suggest-row">
+          <button
+            type="button"
+            className="quiet"
+            disabled={status === "saving"}
+            onClick={() => {
+              const now = new Date();
+              const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+              const { suggestions, months } = suggestBudgets(items, key, BUDGET_KEYS);
+              if (months.length === 0) {
+                setSuggestNote(t.noHistory);
+                return;
+              }
+              // Only fill in the categories that have a suggestion; the rest stays as it was
+              setLimits({ ...limits, ...Object.fromEntries(Object.entries(suggestions).map(([k, v]) => [k, String(v)])) });
+              setSuggestNote(t.suggestedFrom.replace("{months}", monthRange(months, lang)));
+            }}
+          >
+            ✨ {t.suggestBudgets}
+          </button>
+          {suggestNote ? (
+            <span className="suggest-note" role="status">
+              {suggestNote}
+            </span>
+          ) : null}
+        </div>
         <div className="budget-form">
           {BUDGET_KEYS.map((key) => (
             <label className="budget-line" key={key}>

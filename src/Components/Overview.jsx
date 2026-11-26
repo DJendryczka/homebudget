@@ -3,7 +3,8 @@ import { useI18n } from "../i18n";
 import { useExpenses } from "../useExpenses";
 import { spentByCategory, sumByCategory, sumByType } from "../totals";
 import BudgetBars from "./BudgetBars";
-import { LOCALES, formatMoney } from "../format";
+import { LOCALES, formatMoney, monthRange } from "../format";
+import { compareWithAverage } from "../history";
 import "../budget-ui.css";
 import "../compare.css";
 import "../dashboard.css";
@@ -38,6 +39,7 @@ function Overview({ homeId, homeName, budgets = {} }) {
   const [budgetMonth, setBudgetMonth] = useState(() => currentMonthKey(currentYear));
   const [compareA, setCompareA] = useState(nowKey);
   const [compareB, setCompareB] = useState(previousMonthKey(nowKey));
+  const [avgMonth, setAvgMonth] = useState(nowKey);
   const kr = (value) => formatMoney(value, lang, { decimals: 0, currency: true });
   const num = (value) => formatMoney(value, lang, { decimals: 0 });
   const shownName = !homeName || homeName === "Home" ? t.home : homeName;
@@ -93,6 +95,11 @@ function Overview({ homeId, homeName, budgets = {} }) {
       return { key, a, b, diff: a - b };
     })
     .sort((left, right) => Math.abs(right.diff) - Math.abs(left.diff));
+  const vsAverage = compareWithAverage(items, avgMonth);
+  const averageDiff = vsAverage.total - vsAverage.averageTotal;
+  const averagePercent =
+    vsAverage.averageTotal > 0 ? Math.round((averageDiff / vsAverage.averageTotal) * 100) : null;
+
   const incomeA = sumByType(sideA, "income");
   const incomeB = sumByType(sideB, "income");
   const expenseA = sumByType(sideA, "expense");
@@ -171,6 +178,64 @@ function Overview({ homeId, homeName, budgets = {} }) {
             <i className="swatch-out" /> {t.expenses}
           </p>
         </div>
+      </div>
+
+      <div className="dash-card avg-card">
+        <div className="month-row">
+          <h3>{t.vsAverage}</h3>
+          <select className="year-select" value={avgMonth} onChange={(event) => setAvgMonth(event.target.value)}>
+            {compareOptions.map((key) => (
+              <option key={key} value={key}>
+                {monthLabel(key, lang)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {vsAverage.months.length === 0 ? (
+          <p className="empty">{t.noHistory}</p>
+        ) : (
+          <>
+            <p className="home-label">
+              {vsAverage.cutoffDay
+                ? t.vsAverageSoFar
+                    .replace("{day}", vsAverage.cutoffDay)
+                    .replace("{months}", monthRange(vsAverage.months, lang))
+                : t.vsAverageFull.replace("{months}", monthRange(vsAverage.months, lang))}
+            </p>
+
+            <div className="avg-total">
+              <span>{t.expenses}</span>
+              <strong>{kr(vsAverage.total)}</strong>
+              <span className="avg-muted">
+                {t.average} {kr(vsAverage.averageTotal)}
+              </span>
+              {averagePercent !== null ? (
+                <strong className={averageDiff > 0 ? "money-out" : "money-in"}>
+                  {averageDiff > 0 ? "▲" : "▼"} {Math.abs(averagePercent)}%
+                </strong>
+              ) : null}
+            </div>
+
+            {vsAverage.rows.length === 0 ? (
+              <p className="empty">{t.noBigChanges}</p>
+            ) : (
+              <ul className="avg-list">
+                {vsAverage.rows.slice(0, 8).map((row) => (
+                  <li key={row.key}>
+                    <span className="avg-cat">{t.categories[row.key] || row.key}</span>
+                    <span className="avg-muted">
+                      {num(row.now)} / {num(row.average)}
+                    </span>
+                    <strong className={row.diff > 0 ? "money-out" : "money-in"}>
+                      {row.diff > 0 ? "▲" : "▼"} {row.percent === null ? t.newCategory : `${Math.abs(row.percent)}%`}
+                    </strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
       </div>
 
       <div className="dash-grid">

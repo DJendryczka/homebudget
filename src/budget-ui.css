@@ -87,3 +87,17 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* "Suggest from history" above the budget fields */
+.suggest-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 4px 0 12px;
+}
+
+.suggest-note {
+  font-size: 0.82rem;
+  color: #6b5e52;
+}

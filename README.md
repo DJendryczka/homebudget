@@ -9,13 +9,15 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
 - **Shared home**: transactions and budgets belong to a home, not to a single person
 - **Transactions**: income, expenses and **transfers** (⇄, money moved between your own accounts –
   not counted as income or expenses) with category and date, editing and deletion
-- **Monthly budgets** per category with progress bars
+- **Monthly budgets** per category with progress bars; "Suggest from history" fills them in from the
+  average of the last 3 full months (rounded up to the nearest 100)
 - **Recurring transactions** (rent, electricity, salary…): defined once in Settings; each month they
   show up under Month as a "To add" list – adjust the amount, add one or all, or skip
 - **Bank import (CSV)**: tested with ICA Banken (also recognises the usual Swedbank/Handelsbanken/SEB/Nordea
   column names). Preview with suggested categories, pending amounts skipped, already imported rows and
   possible duplicates unchecked. Categories you change are remembered per home (`categoryRules`)
-- **Overview**: yearly totals, savings pots (Sparande, Pension, Buffertkonto), monthly chart,
+- **Overview**: "Compared with average" – the month's expenses per category against the 3 months
+  before (for the current month only up to today's date, in both); yearly totals, savings pots (Sparande, Pension, Buffertkonto), monthly chart,
   where the money goes, and a side-by-side comparison of two months
 - **PWA**: add to the home screen on iPhone/Android
 - **Works without signal**: the service worker keeps the app files on the device and Firestore's local
@@ -74,6 +76,8 @@ src/
   categories.js        list of categories (the single source)
   totals.js            sums per type / category
   bankImport.js        CSV parsing, category rules and duplicate detection for bank imports
+  history.js           averages over past months, budget suggestions, month vs average
+  txType.js            expense / income / transfer helpers
   useExpenses.js       live list of transactions for a home
   useRecurring.js      live list of recurring transactions + what is due in a month
   ensureHome.js        creates a home on first login (+ migration of old data)
