@@ -4,6 +4,8 @@ import Auth from "./Components/Auth";
 import ExpenseList from "./Components/ExpenseList";
 import AddExpense from "./Components/AddExpense";
 import BankImport from "./Components/BankImport";
+import BottomNav from "./Components/BottomNav";
+import PlanPage from "./Components/PlanPage";
 import Overview from "./Components/Overview";
 import Settings from "./Components/Settings";
 import AdminPanel from "./Components/AdminPanel";
@@ -17,6 +19,7 @@ import { doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import "./App.css";
 import "./budget.css";
 import "./tabs.css";
+import "./nav.css";
 import "./admin.css";
 
 function App() {
@@ -98,9 +101,16 @@ function App() {
   const tabs = [
     ["overview", t.navOverview],
     ["month", t.navMonth],
+    ["plan", t.navPlan],
     ["settings", t.navSettings],
   ];
   if (admin) tabs.push(["admin", t.navAdmin]);
+
+  // Switching tabs starts at the top of the page (important with the bottom bar on the phone)
+  const changeTab = (id) => {
+    setTab(id);
+    window.scrollTo(0, 0);
+  };
 
   return (
     <div className="app-shell">
@@ -112,14 +122,31 @@ function App() {
         ) : null}
         <nav className="tabs">
           {tabs.map(([id, label]) => (
-            <button key={id} type="button" className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
+            <button key={id} type="button" className={tab === id ? "active" : ""} onClick={() => changeTab(id)}>
               {label}
             </button>
           ))}
         </nav>
 
+        {/* Phone: "More" = Settings + Admin – switch between them here */}
+        {admin && (tab === "settings" || tab === "admin") ? (
+          <div className="more-switch">
+            <button type="button" className={tab === "settings" ? "active" : ""} onClick={() => changeTab("settings")}>
+              {t.navSettings}
+            </button>
+            <button type="button" className={tab === "admin" ? "active" : ""} onClick={() => changeTab("admin")}>
+              {t.navAdmin}
+            </button>
+          </div>
+        ) : null}
+
         {tab === "overview" ? (
-          <Overview homeId={home.id} homeName={home.name} budgets={home.budgets || {}} />
+          <Overview
+            homeId={home.id}
+            homeName={home.name}
+            budgets={home.budgets || {}}
+            onOpenPlan={() => changeTab("plan")}
+          />
         ) : null}
         {tab === "month" ? (
           <>
@@ -128,6 +155,7 @@ function App() {
             <ExpenseList homeId={home.id} budgets={home.budgets || {}} />
           </>
         ) : null}
+        {tab === "plan" ? <PlanPage homeId={home.id} budgets={home.budgets || {}} /> : null}
         {tab === "settings" ? (
           <Settings
             homeId={home.id}
@@ -139,6 +167,8 @@ function App() {
         ) : null}
         {tab === "admin" && admin ? <AdminPanel /> : null}
       </div>
+
+      <BottomNav tab={tab} onChange={changeTab} t={t} />
     </div>
   );
 }

@@ -16,7 +16,17 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
 - **Bank import (CSV)**: tested with ICA Banken (also recognises the usual Swedbank/Handelsbanken/SEB/Nordea
   column names). Preview with suggested categories, pending amounts skipped, already imported rows and
   possible duplicates unchecked. Categories you change are remembered per home (`categoryRules`)
-- **Planning** (Overview): *left to spend until payday* – account balance (from the bank import's
+- **Navigation**: tabs at the top on desktop; on phones a bottom bar (Översikt · Månad · Planera · Mer),
+  "Mer" holds Settings and Admin
+- **Planera tab** – everything about what's ahead:
+  - *Left until next payday* and the *month forecast* (below)
+  - **Savings goals** with a date: how much per month, deposits, and whether it fits in the forecast
+  - **Irregular expenses** (below)
+  - **Loans**: payoff comparison – as today / highest interest first / smallest debt first – with
+    debt-free date, total interest and order; optional extra per month. A calculation, not advice
+  - **What if**: sliders per category (from the 3-month average) → per month and per year, and how
+    much sooner the loans would be paid off; can be added to the loans as extra
+- **Planning** (Planera, with a summary in Översikt): *left to spend until payday* – account balance (from the bank import's
   Saldo column or entered by hand) minus recurring bills before the next payday (from the recurring
   salary or the history, moved to the Friday before on weekends and to 23 Dec at Christmas), per day;
   and a *forecast for the month* – the month so far plus what usually comes in the rest of the month
@@ -77,6 +87,8 @@ Security rules are in [`firestore.rules`](firestore.rules).
 | `homes/{homeId}/expenses/{id}` | Transactions: `type` expense / income / transfer (+ `direction` in/out), `recurringId`, `importId` |
 | `homes/{homeId}/recurring/{id}` | Recurring transactions: amount, category, `day` of month, `skippedMonths` |
 | `homes/{homeId}/sinking/{id}` | Irregular expenses: `amount`, `dueMonth`, `every` (3/6/12 months), `saved` + `savedFor` (cycle) |
+| `homes/{homeId}/goals/{id}` | Savings goals: `target`, `saved`, `deadline` (YYYY-MM) |
+| `homes/{homeId}/loans/{id}` | Loans: `balance`, `rate` (% per year), `payment` (per month) |
 
 ## Structure
 
@@ -89,6 +101,9 @@ src/
   history.js           averages over past months, budget suggestions, month vs average
   plan.js              payday, balance, bills before payday, safe to spend, month forecast
   sinkingMath.js       irregular expenses: next due month, monthly amount to put aside
+  goalsMath.js         savings goals: months left, monthly amount
+  loansMath.js         loan payoff simulation (as today / avalanche / snowball)
+  usePlanData.js       planning numbers shared by Planera and Översikt
   recurringMath.js     dates and "what is still due" for recurring items (also matches imported rows)
   txType.js            expense / income / transfer helpers
   useExpenses.js       live list of transactions for a home

@@ -171,3 +171,146 @@
     font-size: 16px; /* stops iOS from zooming on focus */
   }
 }
+
+/* Översikt: summary with two numbers and a way into Planera */
+.plan-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: stretch;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.plan-summary-part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 14px;
+  background: #f7f3ee;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-summary-part .plan-label {
+  margin: 0;
+}
+
+.plan-summary-part .plan-big {
+  font-size: 1.45rem;
+}
+
+.plan-summary-part small {
+  color: #8a7968;
+  font-size: 0.78rem;
+}
+
+.plan-summary-more {
+  align-self: center;
+  white-space: nowrap;
+}
+
+@media (max-width: 800px) {
+  .plan-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .plan-summary-more {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+}
+
+/* ---------- Planera tab ---------- */
+.plan-page-title {
+  margin: 0 0 14px;
+  font-size: 1.6rem;
+  letter-spacing: -0.03em;
+}
+
+.plan-section {
+  margin-bottom: 18px;
+}
+
+/* ---------- What if ---------- */
+.whatif-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 28px;
+}
+
+.whatif-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.whatif-head small {
+  color: #8a7968;
+  font-weight: 500;
+}
+
+.whatif-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 10px;
+}
+
+.whatif-slider input[type="range"] {
+  width: 100%;
+  accent-color: #2a2118;
+  height: 28px;
+}
+
+.whatif-slider span {
+  text-align: right;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.whatif-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #f1f4e6;
+}
+
+.whatif-result.worse {
+  background: #fbe9df;
+}
+
+.whatif-result strong {
+  font-size: 1.1rem;
+  letter-spacing: -0.01em;
+}
+
+.whatif-result span {
+  font-size: 0.88rem;
+  color: #4d4a2e;
+}
+
+.whatif-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (max-width: 800px) {
+  .whatif-list {
+    grid-template-columns: 1fr;
+  }
+}

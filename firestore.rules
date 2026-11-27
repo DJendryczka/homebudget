@@ -197,6 +197,59 @@ service cloud.firestore {
         allow delete: if isMember(homeId);
       }
 
+      // ----- Loans (payoff plan) -----
+      match /loans/{loanId} {
+        function validLoan(data) {
+          return data.keys().hasOnly(["name", "balance", "rate", "payment", "createdBy", "createdAt"])
+            && data.name is string
+            && data.name.size() > 0
+            && data.name.size() <= 100
+            && data.balance is number
+            && data.balance > 0
+            && data.rate is number
+            && data.rate >= 0
+            && data.rate <= 100
+            && data.payment is number
+            && data.payment > 0;
+        }
+
+        allow read, delete: if isMember(homeId);
+
+        allow create: if isMember(homeId)
+          && validLoan(request.resource.data)
+          && request.resource.data.createdBy == request.auth.uid;
+
+        allow update: if isMember(homeId)
+          && validLoan(request.resource.data)
+          && request.resource.data.createdBy == resource.data.createdBy;
+      }
+
+      // ----- Savings goals -----
+      match /goals/{goalId} {
+        function validGoal(data) {
+          return data.keys().hasOnly(["name", "target", "saved", "deadline", "createdBy", "createdAt"])
+            && data.name is string
+            && data.name.size() > 0
+            && data.name.size() <= 100
+            && data.target is number
+            && data.target > 0
+            && data.saved is number
+            && data.saved >= 0
+            && data.deadline is string
+            && data.deadline.matches("^[0-9]{4}-[0-9]{2}$");
+        }
+
+        allow read, delete: if isMember(homeId);
+
+        allow create: if isMember(homeId)
+          && validGoal(request.resource.data)
+          && request.resource.data.createdBy == request.auth.uid;
+
+        allow update: if isMember(homeId)
+          && validGoal(request.resource.data)
+          && request.resource.data.createdBy == resource.data.createdBy;
+      }
+
       // ----- Irregular expenses (vehicle tax, insurance, Christmas…) -----
       match /sinking/{sinkingId} {
         function validSinking(data) {

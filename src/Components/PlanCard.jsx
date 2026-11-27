@@ -2,12 +2,8 @@ import { useState } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { useI18n } from "../i18n";
-import { useRecurring } from "../useRecurring";
-import { useHomeDoc } from "../useHomeDoc";
 import { LOCALES, formatMoney, monthRange } from "../format";
-import { forecastMonth, isoDate, safeToSpend } from "../plan";
-import { useSinking } from "../useSinking";
-import { sinkingSummary } from "../sinkingMath";
+import { isoDate } from "../plan";
 import "../plan.css";
 
 function fill(text, values) {
@@ -22,24 +18,18 @@ function parseBalance(text) {
 }
 
 // Overview: "Left to spend until payday" + "Forecast for the month".
-function PlanCard({ homeId, items, budgets = {} }) {
+function PlanCard({ homeId, data }) {
   const { lang, t } = useI18n();
-  const { recurring } = useRecurring(homeId);
-  const home = useHomeDoc(homeId);
-  const { entries: sinkingEntries } = useSinking(homeId);
+  const { today, recurring, plan, forecast, sinking } = data;
   const [editing, setEditing] = useState(false);
   const [balanceText, setBalanceText] = useState("");
   const [invalid, setInvalid] = useState(false);
 
-  const today = new Date();
   const kr = (value) => formatMoney(value, lang, { decimals: 0, currency: true });
   const shortDate = (iso) =>
     new Date(`${iso}T12:00:00`).toLocaleDateString(LOCALES[lang], { day: "numeric", month: "short" });
 
-  const plan = safeToSpend({ balance: home?.balance, recurring, items, today });
-  const forecast = forecastMonth(items, today, budgets, recurring);
   const monthName = today.toLocaleString(LOCALES[lang], { month: "long" });
-  const sinking = sinkingSummary(sinkingEntries, today);
   const dueLabel = (key) => {
     const [year, month] = key.split("-").map(Number);
     return new Date(year, month - 1, 1).toLocaleString(LOCALES[lang], { month: "short", year: "numeric" });
@@ -97,8 +87,6 @@ function PlanCard({ homeId, items, budgets = {} }) {
 
   return (
     <div className="dash-card plan-card">
-      <h3>{t.planTitle}</h3>
-
       <div className="plan-grid">
         {/* ---------- Until payday ---------- */}
         <section className="plan-part">

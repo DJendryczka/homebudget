@@ -5,7 +5,7 @@ import { spentByCategory, sumByCategory, sumByType } from "../totals";
 import BudgetBars from "./BudgetBars";
 import { LOCALES, formatMoney, monthRange } from "../format";
 import { compareWithAverage } from "../history";
-import PlanCard from "./PlanCard";
+import PlanSummary from "./PlanSummary";
 import "../budget-ui.css";
 import "../compare.css";
 import "../dashboard.css";
@@ -31,7 +31,7 @@ function monthLabel(key, lang) {
   return new Date(year, month - 1, 1).toLocaleString(LOCALES[lang], { month: "short", year: "numeric" });
 }
 
-function Overview({ homeId, homeName, budgets = {} }) {
+function Overview({ homeId, homeName, budgets = {}, onOpenPlan }) {
   const { lang, t } = useI18n();
   const { items } = useExpenses(homeId);
   const currentYear = String(new Date().getFullYear());
@@ -132,7 +132,7 @@ function Overview({ homeId, homeName, budgets = {} }) {
         </select>
       </div>
 
-      <PlanCard homeId={homeId} items={items} budgets={budgets} />
+      <PlanSummary homeId={homeId} items={items} budgets={budgets} onOpenPlan={onOpenPlan} />
 
       <div className="dash-top">
         <div className="dash-card">
