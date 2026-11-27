@@ -197,6 +197,38 @@ service cloud.firestore {
         allow delete: if isMember(homeId);
       }
 
+      // ----- Irregular expenses (vehicle tax, insurance, Christmas…) -----
+      match /sinking/{sinkingId} {
+        function validSinking(data) {
+          return data.keys().hasOnly(["name", "amount", "category", "dueMonth", "every",
+                                      "saved", "savedFor", "createdBy", "createdAt"])
+            && data.name is string
+            && data.name.size() > 0
+            && data.name.size() <= 100
+            && data.amount is number
+            && data.amount > 0
+            && data.category is string
+            && data.category.size() <= 60
+            && data.dueMonth is int
+            && data.dueMonth >= 1
+            && data.dueMonth <= 12
+            && data.every in [3, 6, 12]
+            && (!("saved" in data) || (data.saved is number && data.saved >= 0))
+            && (!("savedFor" in data) || data.savedFor == null
+                || (data.savedFor is string && data.savedFor.matches("^[0-9]{4}-[0-9]{2}$")));
+        }
+
+        allow read, delete: if isMember(homeId);
+
+        allow create: if isMember(homeId)
+          && validSinking(request.resource.data)
+          && request.resource.data.createdBy == request.auth.uid;
+
+        allow update: if isMember(homeId)
+          && validSinking(request.resource.data)
+          && request.resource.data.createdBy == resource.data.createdBy;
+      }
+
       // ----- Recurring transactions (rent, electricity, salary…) -----
       match /recurring/{recurringId} {
         function validRecurring(data) {

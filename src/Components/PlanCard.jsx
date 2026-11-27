@@ -6,6 +6,8 @@ import { useRecurring } from "../useRecurring";
 import { useHomeDoc } from "../useHomeDoc";
 import { LOCALES, formatMoney, monthRange } from "../format";
 import { forecastMonth, isoDate, safeToSpend } from "../plan";
+import { useSinking } from "../useSinking";
+import { sinkingSummary } from "../sinkingMath";
 import "../plan.css";
 
 function fill(text, values) {
@@ -24,6 +26,7 @@ function PlanCard({ homeId, items, budgets = {} }) {
   const { lang, t } = useI18n();
   const { recurring } = useRecurring(homeId);
   const home = useHomeDoc(homeId);
+  const { entries: sinkingEntries } = useSinking(homeId);
   const [editing, setEditing] = useState(false);
   const [balanceText, setBalanceText] = useState("");
   const [invalid, setInvalid] = useState(false);
@@ -36,6 +39,11 @@ function PlanCard({ homeId, items, budgets = {} }) {
   const plan = safeToSpend({ balance: home?.balance, recurring, items, today });
   const forecast = forecastMonth(items, today, budgets, recurring);
   const monthName = today.toLocaleString(LOCALES[lang], { month: "long" });
+  const sinking = sinkingSummary(sinkingEntries, today);
+  const dueLabel = (key) => {
+    const [year, month] = key.split("-").map(Number);
+    return new Date(year, month - 1, 1).toLocaleString(LOCALES[lang], { month: "short", year: "numeric" });
+  };
 
   const saveBalance = (event) => {
     event.preventDefault();
@@ -165,6 +173,12 @@ function PlanCard({ homeId, items, budgets = {} }) {
             <>
               <span className="plan-label">{t.leftAtEnd}</span>
               <strong className={`plan-big ${forecast.left < 0 ? "money-out" : "money-in"}`}>≈ {kr(forecast.left)}</strong>
+              {sinking.totalMonthly > 0 ? (
+                <p className={`plan-sub ${forecast.left - sinking.totalMonthly < 0 ? "money-out" : ""}`}>
+                  ≈ {kr(forecast.left - sinking.totalMonthly)}{" "}
+                  {t.afterSetAside.replace("{amount}", kr(sinking.totalMonthly))}
+                </p>
+              ) : null}
 
               <ul className="plan-lines">
                 <li>
@@ -213,6 +227,26 @@ function PlanCard({ homeId, items, budgets = {} }) {
                     </li>
                   ))}
                 </ul>
+              ) : null}
+
+              {sinking.items.length > 0 ? (
+                <>
+                  <p className="plan-label">
+                    {t.sinkingTitle} · {t.sinkingTotal.toLowerCase()} {kr(sinking.totalMonthly)}
+                  </p>
+                  {sinking.upcoming.length > 0 ? (
+                    <ul className="plan-lines plan-sinking">
+                      {sinking.upcoming.map((entry) => (
+                        <li key={entry.id}>
+                          <span>
+                            {t.sinkingUpcoming}: {entry.name} <small>({dueLabel(entry.dueKey)})</small>
+                          </span>
+                          <strong>{t.sinkingPerMonth.replace("{amount}", kr(entry.monthly))}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </>
               ) : null}
 
               <p className="plan-foot">{fill(t.forecastBasis, { months: monthRange(forecast.months, lang) })}</p>

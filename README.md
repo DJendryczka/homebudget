@@ -21,6 +21,10 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
   salary or the history, moved to the Friday before on weekends and to 23 Dec at Christmas), per day;
   and a *forecast for the month* – the month so far plus what usually comes in the rest of the month
   (history) or recurring items still due, with budget warnings
+- **Irregular expenses** (Settings): costs that come once or a few times a year (vehicle tax,
+  insurance, inspection, tyres, Christmas…) with quick suggestions; the app works out how much to put
+  aside each month to be ready by the due month (minus what is already put aside for that cycle).
+  The Planning card shows the monthly total, what's left after setting it aside and what's coming up
 - **Overview**: "Compared with average" – the month's expenses per category against the 3 months
   before (for the current month only up to today's date, in both); yearly totals, savings pots (Sparande, Pension, Buffertkonto), monthly chart,
   where the money goes, and a side-by-side comparison of two months
@@ -72,6 +76,7 @@ Security rules are in [`firestore.rules`](firestore.rules).
 | `homes/{homeId}/members/{uid}` | Members of the home |
 | `homes/{homeId}/expenses/{id}` | Transactions: `type` expense / income / transfer (+ `direction` in/out), `recurringId`, `importId` |
 | `homes/{homeId}/recurring/{id}` | Recurring transactions: amount, category, `day` of month, `skippedMonths` |
+| `homes/{homeId}/sinking/{id}` | Irregular expenses: `amount`, `dueMonth`, `every` (3/6/12 months), `saved` + `savedFor` (cycle) |
 
 ## Structure
 
@@ -83,6 +88,7 @@ src/
   bankImport.js        CSV parsing, category rules and duplicate detection for bank imports
   history.js           averages over past months, budget suggestions, month vs average
   plan.js              payday, balance, bills before payday, safe to spend, month forecast
+  sinkingMath.js       irregular expenses: next due month, monthly amount to put aside
   recurringMath.js     dates and "what is still due" for recurring items (also matches imported rows)
   txType.js            expense / income / transfer helpers
   useExpenses.js       live list of transactions for a home

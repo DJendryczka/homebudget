@@ -6,6 +6,7 @@ import { auth, db } from "../firebase";
 import { LangSwitch, useI18n } from "../i18n";
 import { BUDGET_KEYS } from "../categories";
 import RecurringSettings from "./RecurringSettings";
+import SinkingSettings from "./SinkingSettings";
 import { useExpenses } from "../useExpenses";
 import { suggestBudgets } from "../history";
 import { monthRange } from "../format";
@@ -185,6 +186,8 @@ function Settings({ homeId, homeName, budgets, onRename, onBudgets }) {
       </form>
 
       <RecurringSettings homeId={homeId} />
+
+      <SinkingSettings homeId={homeId} />
 
       <button
         className="logout"
