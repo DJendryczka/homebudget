@@ -302,15 +302,20 @@ function dayNumber(iso) {
   return Math.round(Date.UTC(...iso.split("-").map((v, i) => (i === 1 ? Number(v) - 1 : Number(v)))) / DAY);
 }
 
-// First "real" word of a description: "53598793 Kraftringen Nät Ab" -> "kraftringen"
+// Words the bank puts in front of the name – they say how it was paid, not to whom
+const PAYMENT_WORDS = new Set(["swish", "betalning", "autogiro", "kortköp", "bankgiro", "plusgiro", "e-faktura", "faktura", "överföring"]);
+
+// First "real" word of a description: "53598793 Kraftringen Nät Ab" -> "kraftringen",
+// "Swish Svea Solar Park Energy Ab" -> "svea"
 export function firstWord(text) {
-  const word = String(text)
+  const words = String(text)
     .toLowerCase()
     .replace(/[0-9]+/g, " ")
-    .replace(/[^\p{L}\s]/gu, " ")
+    .replace(/[^\p{L}\s-]/gu, " ")
     .split(/\s+/)
-    .find((part) => part.length >= 3);
-  return word || "";
+    .filter((part) => part.replace(/-/g, "").length >= 3);
+  const word = words.find((part) => !PAYMENT_WORDS.has(part)) || words[0] || "";
+  return word.replace(/-/g, "");
 }
 
 // Similar amount: ±25 % from 1 000 kr (bills that vary, e.g. electricity), ±10 % for smaller amounts
