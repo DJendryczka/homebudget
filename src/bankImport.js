@@ -293,6 +293,10 @@ const DAY = 24 * 60 * 60 * 1000;
 const WINDOW_SAME_NAME_EXACT = 20; // same name and exactly the same amount
 const WINDOW_SAME_NAME = 10; // same name, similar amount
 const WINDOW_OTHER = 6; // exactly the same amount, or the same category with a similar amount
+// Big fixed payments (mortgage, loans) are often entered on one day and paid by the bank on
+// another, under a different name ("Mortgage" vs "Xyz Bolån"). For amounts from 1 000 kr:
+const WINDOW_BIG = 14; // exactly the same amount, or same category and almost the same amount (±3 %)
+const BIG_AMOUNT = 1000;
 
 function dayNumber(iso) {
   return Math.round(Date.UTC(...iso.split("-").map((v, i) => (i === 1 ? Number(v) - 1 : Number(v)))) / DAY);
@@ -367,8 +371,25 @@ export function markDuplicates(rows, items) {
   pass(WINDOW_OTHER, (candidate, row) => exact(candidate, row));
   // 3. Same name, similar amount (e.g. an electricity bill you estimated) – up to 10 days apart
   pass(WINDOW_SAME_NAME, (candidate, row) => sameName(candidate, row) && similarAmount(candidate.item.amount, row.amount));
-  // 4. Same category, similar amount – up to 6 days apart (only what's left)
-  pass(WINDOW_OTHER, (candidate, row) => candidate.item.category === row.category && similarAmount(candidate.item.amount, row.amount));
+  // 4. Same category, close amount (±10 %, names differ so it must be closer) – up to 6 days apart.
+  //    Keeps two different suppliers in one category apart (e.g. two electricity bills of 1 800 and 2 000 kr).
+  pass(
+    WINDOW_OTHER,
+    (candidate, row) =>
+      candidate.item.category === row.category &&
+      Math.abs(candidate.item.amount - row.amount) <= Math.max(candidate.item.amount, row.amount) * 0.1
+  );
+  // 5. Big amount, exactly the same, any name – up to 14 days apart ("Mortgage" on the 17th = "Xyz Bolån" on the 27th)
+  pass(WINDOW_BIG, (candidate, row) => row.amount >= BIG_AMOUNT && exact(candidate, row));
+  // 6. Big amount, same category, almost the same amount (±3 %) – up to 14 days apart
+  //    ("Loan 5 000" on the 17th = "Betalning Lån 4 950" on the 30th, both Krediter)
+  pass(
+    WINDOW_BIG,
+    (candidate, row) =>
+      row.amount >= BIG_AMOUNT &&
+      candidate.item.category === row.category &&
+      Math.abs(candidate.item.amount - row.amount) <= Math.max(candidate.item.amount, row.amount) * 0.03
+  );
 
   return result;
 }
