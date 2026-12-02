@@ -419,8 +419,14 @@ export function markDuplicates(rows, items) {
       candidate.item.category === row.category &&
       Math.abs(candidate.item.amount - row.amount) <= Math.max(candidate.item.amount, row.amount) * 0.02
   );
-  // 5. Big amount, exactly the same, any name – up to 14 days apart ("Mortgage" on the 17th = "Xyz Bolån" on the 27th)
-  pass(WINDOW_BIG, (candidate, row) => row.amount >= BIG_AMOUNT && exact(candidate, row));
+  // 5. Big amount, almost the same (±1 %), any name – up to 14 days apart
+  //    ("Mortgage" on the 17th = "Xyz Bolån" on the 27th, which shrinks a little every month)
+  pass(
+    WINDOW_BIG,
+    (candidate, row) =>
+      row.amount >= BIG_AMOUNT &&
+      Math.abs(candidate.item.amount - row.amount) <= Math.max(candidate.item.amount, row.amount) * 0.01
+  );
   // 6. Big amount, same category, almost the same amount (±3 %) – up to 14 days apart
   //    ("Loan 5 000" on the 17th = "Betalning Lån 4 950" on the 30th, both Krediter)
   pass(

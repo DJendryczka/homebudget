@@ -45,15 +45,16 @@ function amountClose(item, entry) {
 //    a similar amount (bills that vary, e.g. electricity), or
 //  - the same category and almost the same amount (±2 %) – two insurances of 149 and 159 kr
 //    from different companies are not the same bill, or
-//  - for a bank transaction from 1 000 kr: exactly the same amount under any name
-//    (a mortgage you call "Mortgage" is booked as "Xyz Bolån").
+//  - for a bank transaction from 1 000 kr: almost the same amount (±1 %) under any name
+//    (a mortgage you call "Mortgage" is booked as "Xyz Bolån", a little less every month).
 function looksLike(item, entry) {
   if (item.type !== entry.type) return false;
   const word = firstWord(entry.description);
   if (word !== "" && firstWord(item.description) === word && amountClose(item, entry)) return true;
   if (item.category === entry.category && Math.abs(item.amount - entry.amount) <= Math.max(item.amount, entry.amount) * 0.02)
     return true;
-  return Boolean(item.importId) && entry.amount >= 1000 && Math.abs(item.amount - entry.amount) < 0.005;
+  // ±1 %: a mortgage shrinks a little every month (13 054 → 13 041 → 13 028)
+  return Boolean(item.importId) && entry.amount >= 1000 && Math.abs(item.amount - entry.amount) <= entry.amount * 0.01;
 }
 
 /** The newest date the bank data covers (newest imported transaction), or null. */
