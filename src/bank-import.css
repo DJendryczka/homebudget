@@ -305,3 +305,89 @@
     height: 38px;
   }
 }
+
+/* Month tab: duplicates already in the app */
+.dup-finder {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #fbe9df;
+  border: 1px solid rgba(194, 65, 12, 0.3);
+}
+
+.dup-finder-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  color: #7c2d12;
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+
+.dup-pairs {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dup-pairs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fffdfb;
+}
+
+.dup-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dup-side small {
+  color: #8a7968;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dup-side strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dup-side span {
+  font-size: 0.8rem;
+  color: #6b5e52;
+}
+
+.dup-all {
+  margin-top: 10px;
+}
+
+@media (max-width: 800px) {
+  .dup-pairs li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .dup-pairs .row-actions {
+    grid-column: 1 / -1;
+  }
+
+  .dup-pairs .row-actions button {
+    flex: 1;
+  }
+
+  .dup-all {
+    width: 100%;
+  }
+}

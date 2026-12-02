@@ -17,6 +17,8 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
   the bank data covers it) or *unknown* (no bank data that far yet – "Check against the bank" opens
   the import). "Paid" adds the transaction; bills can be skipped for a month. Översikt warns about
   unpaid bills this month and last month
+- **Duplicate finder** (Month): payments that are in the app twice – from the bank import and
+  entered by you – with "Delete mine" (keeps the bank's), "Not a duplicate", or delete all at once
 - **Bank import (CSV)**: tested with ICA Banken (also recognises the usual Swedbank/Handelsbanken/SEB/Nordea
   column names). Preview with suggested categories, pending amounts skipped, already imported rows and
   possible duplicates unchecked. Categories you change are remembered per home (`categoryRules`)

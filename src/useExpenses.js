@@ -41,6 +41,7 @@ export function useExpenses(homeId) {
             importId: data.importId || null,
             direction: data.direction || null,
             pending: docSnap.metadata.hasPendingWrites,
+            notDuplicate: data.notDuplicate === true,
           };
         });
         next.sort((a, b) => b.date.localeCompare(a.date));

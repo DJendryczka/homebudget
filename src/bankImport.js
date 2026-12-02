@@ -372,3 +372,20 @@ export function markDuplicates(rows, items) {
 
   return result;
 }
+
+/**
+ * Duplicates already in the app: pairs of a bank transaction (imported) and your own entry
+ * (by hand or from the bills list) that are the same payment – same rules as markDuplicates.
+ * Entries marked "not a duplicate" (notDuplicate) are left out.
+ * Returns [{ bank, manual }] with the newest first.
+ */
+export function findDuplicatePairs(items) {
+  const bankRows = items
+    .filter((item) => item.importId)
+    .map((item) => ({ ...item, direction: flowOf(item) }));
+  const manual = items.filter((item) => !item.importId && !item.notDuplicate);
+  return markDuplicates(bankRows, manual)
+    .filter((row) => row.duplicate === "possible" && row.duplicateOf)
+    .map((row) => ({ bank: row, manual: row.duplicateOf }))
+    .sort((a, b) => b.bank.date.localeCompare(a.bank.date));
+}

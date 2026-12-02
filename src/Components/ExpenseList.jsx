@@ -10,6 +10,7 @@ import BudgetBars from "./BudgetBars";
 import TypeOptions from "./TypeOptions";
 import { amountClass, signOf, typeLabel } from "../txType";
 import BillsCard from "./BillsCard";
+import DuplicateFinder from "./DuplicateFinder";
 import { useRecurring } from "../useRecurring";
 import "./../edit-row.css";
 import "../budget-ui.css";
@@ -162,6 +163,8 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank }) {
 
   return (
     <section className="panel">
+      <DuplicateFinder homeId={homeId} items={items} />
+
       <BillsCard homeId={homeId} monthKey={selectedMonth} recurring={recurring} items={items} onCheckBank={onCheckBank} />
 
       <div className="totals">
