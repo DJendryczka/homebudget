@@ -13,7 +13,7 @@ function PlanSummary({ homeId, items, budgets, onOpenPlan, onOpenMonth }) {
   const monthKeyOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
   const lastMonth = monthKeyOf(new Date(today.getFullYear(), today.getMonth() - 1, 1));
   const unpaid = [lastMonth, monthKeyOf(today)].flatMap((key) =>
-    billStatuses(recurring, items, key, today).rows.filter((row) => row.status === "unpaid")
+    billStatuses(recurring, items, key, today).rows.filter((row) => row.status === "unpaid" || row.status === "notInBank")
   );
   const kr = (value) => formatMoney(value, lang, { decimals: 0, currency: true });
   const monthName = today.toLocaleString(LOCALES[lang], { month: "long" });

@@ -38,6 +38,8 @@
 .bill-status.paid { background: #e3ebcf; color: #3f6212; }
 .bill-chip.unpaid,
 .bill-status.unpaid { background: #c2410c; color: #fff7ed; }
+.bill-chip.notInBank,
+.bill-status.notInBank { background: #f59e0b; color: #fff; }
 .bill-chip.unknown,
 .bill-status.unknown { background: #ece7df; color: #6b5e52; }
 .bill-chip.upcoming,
@@ -82,6 +84,17 @@
 
 .bills-list li.unpaid {
   box-shadow: inset 3px 0 0 #c2410c;
+}
+
+.bills-list li.notInBank {
+  box-shadow: inset 3px 0 0 #f59e0b;
+}
+
+.bill-hint {
+  display: block;
+  margin-top: 2px;
+  color: #92400e;
+  font-size: 0.82rem;
 }
 
 .bills-list li.paid .recurring-main strong,

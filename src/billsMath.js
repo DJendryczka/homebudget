@@ -1,6 +1,9 @@
 // Bill status for a month: was each recurring bill paid?
 //
-//  paid      – a matching transaction exists (added from the bill, or from the bank import / by hand)
+//  paid      – the bank shows the payment (imported transaction), or you added it in the app and
+//              the bank data doesn't reach that far yet, or you marked it "paid from another account"
+//  notInBank – you added it in the app, but the bank data covers that period and the payment isn't
+//              there – most likely not paid (or paid from another account)
 //  upcoming  – the due date hasn't come yet
 //  unpaid    – the due date has passed, the bank data covers that day and no payment is there
 //  unknown   – the due date has passed, but there is no bank data that far yet (import a fresh file)
@@ -38,10 +41,13 @@ function amountClose(item, entry) {
 }
 
 // Same bill? Same type and either the same category and a similar amount,
-// or (if the category differs) almost the same amount and the same first word in the description.
+// or (if the category differs) almost the same amount and the same first word in the description,
+// or – for a bank transaction from 1 000 kr – exactly the same amount under any name
+// (a mortgage you call "Mortgage" is booked as "Xyz Bolån").
 function looksLike(item, entry) {
   if (item.type !== entry.type) return false;
   if (item.category === entry.category && amountClose(item, entry)) return true;
+  if (item.importId && entry.amount >= 1000 && Math.abs(item.amount - entry.amount) < 0.005) return true;
   const word = firstWord(entry.description);
   return (
     word !== "" &&
@@ -56,40 +62,72 @@ export function bankCoverage(items) {
 }
 
 // Matches the bills of one month against transactions; `used` = transactions already taken.
+// Each bill gets the bank payment (imported) and your own entry (from the bill or by hand)
+// separately – an entry in the app is not proof that the bill was paid.
 function matchMonth(recurring, items, monthKey, used) {
   const monthEnd = lastDayOfMonth(monthKey);
   const results = {};
 
-  recurring
-    .filter((entry) => entry.startMonth <= monthKey)
-    .sort((a, b) => b.amount - a.amount)
-    .forEach((entry) => {
-      const due = dateInMonth(monthKey, entry.day);
+  // From 10 days before the due date (20 with the same name) until the end of the month;
+  // the closest date wins, then the closest amount
+  const closest = (entry, due, candidates, sameNameOnly) => {
+    const word = firstWord(entry.description);
+    const to = dayNumber(monthEnd);
+    return candidates
+      .filter((item) => looksLike(item, entry))
+      .filter((item) => !sameNameOnly || (word !== "" && firstWord(item.description) === word))
+      .filter((item) => {
+        const early = word !== "" && firstWord(item.description) === word ? EARLY_DAYS_SAME_NAME : EARLY_DAYS;
+        return dayNumber(item.date) >= dayNumber(due) - early && dayNumber(item.date) <= to;
+      })
+      .sort(
+        (a, b) =>
+          Math.abs(dayNumber(a.date) - dayNumber(due)) - Math.abs(dayNumber(b.date) - dayNumber(due)) ||
+          Math.abs(a.amount - entry.amount) - Math.abs(b.amount - entry.amount)
+      )[0];
+  };
 
-      // 1. Added straight from this bill in this month
-      let match = items.find((item) => !used.has(item.id) && item.recurringId === entry.id && item.monthKey === monthKey);
+  const active = recurring.filter((entry) => entry.startMonth <= monthKey).sort((a, b) => b.amount - a.amount);
 
-      // 2. From the bank / by hand: from 10 days before the due date (20 with the same name)
-      //    until the end of the month; the closest date wins, then the closest amount
-      if (!match) {
-        const word = firstWord(entry.description);
-        const to = dayNumber(monthEnd);
-        match = items
-          .filter((item) => !used.has(item.id) && !item.recurringId && looksLike(item, entry))
-          .filter((item) => {
-            const early = word !== "" && firstWord(item.description) === word ? EARLY_DAYS_SAME_NAME : EARLY_DAYS;
-            return dayNumber(item.date) >= dayNumber(due) - early && dayNumber(item.date) <= to;
-          })
-          .sort(
-            (a, b) =>
-              Math.abs(dayNumber(a.date) - dayNumber(due)) - Math.abs(dayNumber(b.date) - dayNumber(due)) ||
-              Math.abs(a.amount - entry.amount) - Math.abs(b.amount - entry.amount)
-          )[0];
+  active.forEach((entry) => {
+    results[entry.id] = { due: dateInMonth(monthKey, entry.day), bank: null, manual: null };
+  });
+
+  // 1. Bank payments first, for every bill – with the same name first ("Kraftringen" goes to
+  //    the Kraftringen bill, not to another electricity bill of a similar amount), then the rest
+  [true, false].forEach((sameNameOnly) =>
+    active.forEach((entry) => {
+      const result = results[entry.id];
+      if (result.bank) return;
+      const bank = closest(
+        entry,
+        result.due,
+        items.filter((item) => item.importId && !used.has(item.id)),
+        sameNameOnly
+      );
+      if (bank) {
+        used.add(bank.id);
+        result.bank = bank;
       }
+    })
+  );
 
-      if (match) used.add(match.id);
-      results[entry.id] = { due, match: match || null };
-    });
+  // 2. Your own entry: added from this bill in this month, or by hand
+  active.forEach((entry) => {
+    const { due } = results[entry.id];
+    let manual = items.find(
+      (item) => !used.has(item.id) && !item.importId && item.recurringId === entry.id && item.monthKey === monthKey
+    );
+    if (!manual) {
+      manual = closest(
+        entry,
+        due,
+        items.filter((item) => !item.importId && !item.recurringId && !used.has(item.id))
+      );
+    }
+    if (manual) used.add(manual.id);
+    results[entry.id].manual = manual || null;
+  });
 
   return results;
 }
@@ -106,19 +144,30 @@ export function billStatuses(recurring, items, monthKey, today = new Date()) {
   const matches = matchMonth(recurring, items, monthKey, used);
 
   const coverage = bankCoverage(items);
+  // The oldest imported transaction – before that day the bank data says nothing
+  const coverageStart = items
+    .filter((item) => item.importId)
+    .reduce((min, item) => (!min || item.date < min ? item.date : min), null);
   const todayIso = isoToday(today);
 
   const rows = recurring
     .filter((entry) => entry.startMonth <= monthKey)
     .map((entry) => {
-      const { due, match } = matches[entry.id];
+      const { due, bank, manual } = matches[entry.id];
+      const match = bank || manual;
+      // The bank data covers this payment if it reaches a couple of days past the due date
+      // (or past the date of your entry, if that's later)
+      const covered = (day) =>
+        coverage && coverageStart <= day && dayNumber(coverage) >= dayNumber(day) + GRACE_DAYS;
       let status;
       if (entry.skippedMonths.includes(monthKey)) status = "skipped";
-      else if (match) status = "paid";
+      else if (bank) status = "paid";
+      else if (manual && (manual.paidElsewhere || !covered(manual.date > due ? manual.date : due))) status = "paid";
+      else if (manual) status = "notInBank";
       else if (due > todayIso) status = "upcoming";
-      else if (coverage && dayNumber(coverage) >= dayNumber(due) + GRACE_DAYS) status = "unpaid";
+      else if (covered(due)) status = "unpaid";
       else status = "unknown";
-      return { entry, due, status, match };
+      return { entry, due, status, match, bank, manual };
     })
     .sort((a, b) => a.due.localeCompare(b.due) || b.entry.amount - a.entry.amount);
 

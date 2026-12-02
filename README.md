@@ -15,7 +15,9 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
   checklist** per month under Month: each bill is *paid* (a matching transaction from the bank import
   or added in the app – from 10 days before the due date), *upcoming*, *not paid* (due date passed and
   the bank data covers it) or *unknown* (no bank data that far yet – "Check against the bank" opens
-  the import). "Paid" adds the transaction; bills can be skipped for a month. Översikt warns about
+  the import). A bill you only added in the app is *not in the bank* once the statement covers that
+  period and shows no payment – pay it, or mark it "paid from another account". "Paid" adds the
+  transaction; bills can be skipped for a month. Översikt warns about
   unpaid bills this month and last month
 - **Duplicate finder** (Month): payments that are in the app twice – from the bank import and
   entered by you – with "Delete mine" (keeps the bank's), "Not a duplicate", or delete all at once

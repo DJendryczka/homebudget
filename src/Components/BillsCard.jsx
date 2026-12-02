@@ -7,11 +7,12 @@ import { LOCALES, amountForInput, formatMoney, parseAmount } from "../format";
 import "../recurring.css";
 import "../bills.css";
 
-const ICONS = { paid: "✓", unpaid: "!", unknown: "?", upcoming: "◷", skipped: "–" };
+const ICONS = { paid: "✓", notInBank: "!", unpaid: "!", unknown: "?", upcoming: "◷", skipped: "–" };
 
 // Month tab: checklist of the month's recurring bills (and income) with a status for each:
-// paid / not paid / unknown / upcoming / skipped. "Paid" adds the transaction,
-// "Check against the bank" opens the CSV import.
+// paid / not in the bank / not paid / unknown / upcoming / skipped. "Paid" adds the transaction,
+// "Check against the bank" opens the CSV import. Something you added in the app but the bank
+// statement doesn't show is "not in the bank" until you pay it or mark it paid from another account.
 function BillsCard({ homeId, monthKey, recurring, items, onCheckBank }) {
   const { lang, t } = useI18n();
   const [amounts, setAmounts] = useState({});
@@ -29,11 +30,14 @@ function BillsCard({ homeId, monthKey, recurring, items, onCheckBank }) {
   const monthName = new Date(year, month - 1, 1).toLocaleString(LOCALES[lang], { month: "long" });
   const amountText = (entry) => amounts[entry.id] ?? amountForInput(entry.amount, lang);
   const open = rows.filter((row) => row.status !== "paid" && row.status !== "skipped");
+  // "Mark all as paid" adds transactions – not for bills that already have your entry
+  const toAdd = open.filter((row) => row.status !== "notInBank");
 
   const label = (row) => {
     const income = row.entry.type === "income";
     if (row.status === "paid") return income ? t.billReceived : t.billPaid;
     if (row.status === "unpaid") return income ? t.billNotReceived : t.billUnpaid;
+    if (row.status === "notInBank") return t.billNotInBank;
     return { unknown: t.billUnknown, upcoming: t.billUpcoming, skipped: t.billSkipped }[row.status];
   };
 
@@ -72,6 +76,23 @@ function BillsCard({ homeId, monthKey, recurring, items, onCheckBank }) {
     }
   };
 
+  // Your entry is right – the money went from (or came to) another account
+  const markPaidElsewhere = (item) => {
+    setError("");
+    updateDoc(doc(db, "homes", homeId, "expenses", item.id), { paidElsewhere: true }).catch((err) => {
+      console.error("Could not update transaction:", err);
+      setError(t.addError);
+    });
+  };
+
+  const source = (row) => {
+    const income = row.entry.type === "income";
+    if (row.bank) return t.billFromBank;
+    if (row.manual.paidElsewhere) return (income ? t.billReceivedElsewhere : t.billPaidElsewhere).toLowerCase();
+    if (row.status === "paid") return coverage ? t.billNotConfirmed : t.billAddedInApp;
+    return t.billAddedInApp;
+  };
+
   const setSkipped = (entry, skip) => {
     setError("");
     updateDoc(doc(db, "homes", homeId, "recurring", entry.id), {
@@ -84,6 +105,7 @@ function BillsCard({ homeId, monthKey, recurring, items, onCheckBank }) {
 
   const summary = [
     ["paid", t.billsPaidCount],
+    ["notInBank", t.billsNotInBankCount],
     ["unpaid", t.billsUnpaidCount],
     ["unknown", t.billsUnknownCount],
     ["upcoming", t.billsUpcomingCount],
@@ -110,8 +132,8 @@ function BillsCard({ homeId, monthKey, recurring, items, onCheckBank }) {
               {t.checkBank}
             </button>
           ) : null}
-          {open.length > 1 ? (
-            <button type="button" className="quiet" onClick={() => markPaid(open)}>
+          {toAdd.length > 1 ? (
+            <button type="button" className="quiet" onClick={() => markPaid(toAdd)}>
               {t.markAllPaid}
             </button>
           ) : null}
@@ -130,13 +152,12 @@ function BillsCard({ homeId, monthKey, recurring, items, onCheckBank }) {
               <strong>{row.entry.description}</strong>
               <span>
                 {label(row)}
-                {row.match
-                  ? ` · ${shortDate(row.match.date)} · ${row.match.importId ? t.billFromBank : t.billAddedInApp}`
-                  : ` · ${t.billDue} ${shortDate(row.due)}`}
+                {row.match ? ` · ${shortDate(row.match.date)} · ${source(row)}` : ` · ${t.billDue} ${shortDate(row.due)}`}
               </span>
+              {row.status === "notInBank" ? <span className="bill-hint">{t.billNotInBankHint}</span> : null}
             </div>
 
-            {row.status === "paid" ? (
+            {row.status === "paid" || row.status === "notInBank" ? (
               <span className="bill-amount">{kr(row.match.amount)}</span>
             ) : row.status === "skipped" ? (
               <span className="bill-amount muted">{kr(row.entry.amount)}</span>
@@ -160,6 +181,10 @@ function BillsCard({ homeId, monthKey, recurring, items, onCheckBank }) {
               {row.status === "skipped" ? (
                 <button type="button" className="quiet" onClick={() => setSkipped(row.entry, false)}>
                   {t.undoSkip}
+                </button>
+              ) : row.status === "notInBank" ? (
+                <button type="button" className="quiet" onClick={() => markPaidElsewhere(row.manual)}>
+                  {row.entry.type === "income" ? t.billReceivedElsewhere : t.billPaidElsewhere}
                 </button>
               ) : row.status !== "paid" ? (
                 <>
