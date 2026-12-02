@@ -11,6 +11,7 @@ import TypeOptions from "./TypeOptions";
 import { amountClass, signOf, typeLabel } from "../txType";
 import BillsCard from "./BillsCard";
 import DuplicateFinder from "./DuplicateFinder";
+import { notInBank } from "../bankImport";
 import { useRecurring } from "../useRecurring";
 import "./../edit-row.css";
 import "../budget-ui.css";
@@ -118,6 +119,9 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank }) {
   const balance = totalIncome - totalExpense;
   const totalTransfers = sumByType(currentExpenses, "transfer");
   const money = (value) => formatMoney(value, lang, { currency: true });
+  // Your own entries the bank statement doesn't show (not paid yet?)
+  const missing = notInBank(items);
+  const missingThisMonth = currentExpenses.filter((item) => missing.has(item.id));
 
   // Search and filter – only affect the list; the tiles and budgets show the whole month
   const filtering = query.trim() !== "" || filterCategory !== "all" || allMonths;
@@ -151,6 +155,16 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank }) {
     });
   };
 
+  // The entry is right – it went from another account or in cash
+  const markPaidElsewhere = (id) => {
+    if (!homeId) return;
+    setError("");
+    updateDoc(doc(db, "homes", homeId, "expenses", id), { paidElsewhere: true }).catch((err) => {
+      console.error("Update failed:", err);
+      setError(t.updateError);
+    });
+  };
+
   const handleSave = (id, next) => {
     if (!homeId) return;
     setError("");
@@ -166,6 +180,17 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank }) {
       <DuplicateFinder homeId={homeId} items={items} />
 
       <BillsCard homeId={homeId} monthKey={selectedMonth} recurring={recurring} items={items} onCheckBank={onCheckBank} />
+
+      {missingThisMonth.length > 0 ? (
+        <div className="not-in-bank" role="status">
+          <strong>
+            ! {t.notInBankBanner
+              .replace("{n}", missingThisMonth.length)
+              .replace("{names}", missingThisMonth.map((item) => item.description).join(", "))}
+          </strong>
+          <span>{t.notInBankBannerHint}</span>
+        </div>
+      ) : null}
 
       <div className="totals">
         <div className="total total-in">
@@ -264,12 +289,20 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank }) {
                   onSave={(next) => handleSave(exp.id, next)}
                 />
               ) : (
-                <tr key={exp.id}>
+                <tr key={exp.id} className={missing.has(exp.id) ? "tx-missing" : undefined}>
                   <td className="c-date">{exp.date}</td>
                   <td className="c-desc">
                     {exp.description}
                     {exp.pending ? (
                       <span className="pending-sync" title={t.pendingSync} aria-label={t.pendingSync} />
+                    ) : null}
+                    {missing.has(exp.id) ? (
+                      <span className="tx-flag">
+                        <span className="tx-flag-label">! {t.billNotInBank}</span>
+                        <button type="button" className="link-button" onClick={() => markPaidElsewhere(exp.id)}>
+                          {exp.type === "income" ? t.billReceivedElsewhere : t.billPaidElsewhere}
+                        </button>
+                      </span>
                     ) : null}
                   </td>
                   <td className="c-cat">{t.categories[exp.category] || exp.category}</td>

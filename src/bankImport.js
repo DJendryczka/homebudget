@@ -415,3 +415,41 @@ export function findDuplicatePairs(items) {
     .map((row) => ({ bank: row, manual: row.duplicateOf }))
     .sort((a, b) => b.bank.date.localeCompare(a.bank.date));
 }
+
+const GRACE_DAYS = 2; // the bank needs a day or two to book a payment
+
+/**
+ * Your own entries (by hand or from the bills list) that the bank statement doesn't show:
+ * the imported bank data covers the entry's date (plus a couple of days), but no bank
+ * transaction matches it (same rules as the duplicate finder). Most likely not paid yet –
+ * or paid from another account / in cash (then mark it `paidElsewhere`).
+ * Returns a Set of transaction ids.
+ */
+export function notInBank(items) {
+  const bank = items.filter((item) => item.importId);
+  if (bank.length === 0) return new Set();
+  const from = bank.reduce((min, item) => (item.date < min ? item.date : min), bank[0].date);
+  const to = dayNumber(bank.reduce((max, item) => (item.date > max ? item.date : max), bank[0].date));
+
+  const manual = items.filter((item) => !item.importId);
+  const matched = new Set(
+    markDuplicates(
+      bank.map((item) => ({ ...item, direction: flowOf(item) })),
+      manual
+    )
+      .filter((row) => row.duplicateOf)
+      .map((row) => row.duplicateOf.id)
+  );
+
+  return new Set(
+    manual
+      .filter(
+        (item) =>
+          !item.paidElsewhere &&
+          !matched.has(item.id) &&
+          item.date >= from &&
+          dayNumber(item.date) + GRACE_DAYS <= to
+      )
+      .map((item) => item.id)
+  );
+}

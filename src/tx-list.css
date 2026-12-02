@@ -295,3 +295,56 @@
   font-size: 0.82rem;
   color: #8a7968;
 }
+
+/* Your own entry that the bank statement doesn't show */
+.not-in-bank {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fef3c7;
+  color: #78350f;
+  box-shadow: inset 3px 0 0 #f59e0b;
+}
+
+.not-in-bank span {
+  font-size: 0.88rem;
+}
+
+.tx-list tr.tx-missing {
+  background: #fffbeb;
+}
+
+.tx-list tr.tx-missing td {
+  background: transparent;
+}
+
+.tx-flag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 4px;
+  font-size: 0.8rem;
+}
+
+.tx-flag-label {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #fff;
+  font-weight: 700;
+}
+
+.tx-flag .link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #92400e;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 0;
+}
