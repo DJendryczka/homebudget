@@ -78,7 +78,15 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
       const typeRules = homeSnap.exists() ? homeSnap.data().typeRules || {} : {};
       setLearned(rules);
       setLearnedTypes(typeRules);
-      setFileBalance(parsed.latestBalance);
+      // The bank's file name often carries the export day ("Kontohändelser2026-12-02_1.csv"):
+      // the balance is still right on that day, and it tells how far the statement reaches
+      const exported = file.name.match(/(\d{4}-\d{2}-\d{2})/)?.[1];
+      const todayIso = new Date().toLocaleDateString("sv-SE");
+      setFileBalance(
+        parsed.latestBalance && exported && exported > parsed.latestBalance.date && exported <= todayIso
+          ? { ...parsed.latestBalance, date: exported }
+          : parsed.latestBalance
+      );
       setSavedBalance(homeSnap.exists() ? homeSnap.data().balance || null : null);
       setPending(parsed.skippedPending);
 

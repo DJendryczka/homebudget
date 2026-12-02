@@ -162,6 +162,15 @@ function App() {
               setOpenMonth(monthKey || null);
               changeTab("month");
             }}
+            onCheckBank={() => {
+              setOpenMonth(null);
+              changeTab("month");
+              setImportOpen(true);
+              setTimeout(
+                () => document.getElementById("bank-import")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                150
+              );
+            }}
           />
         ) : null}
         {tab === "month" ? (

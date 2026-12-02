@@ -2,13 +2,14 @@ import { useI18n } from "../i18n";
 import { LOCALES, formatMoney, monthRange } from "../format";
 import { usePlanData } from "../usePlanData";
 import { billStatuses } from "../billsMath";
-import { notInBank } from "../bankImport";
+import { bankReach, notCheckedYet, notInBank } from "../bankImport";
 import "../plan.css";
 
 // Översikt: two key planning numbers and a way into the Planera tab.
-function PlanSummary({ homeId, items, budgets, onOpenPlan, onOpenMonth }) {
+function PlanSummary({ homeId, items, budgets, onOpenPlan, onOpenMonth, onCheckBank }) {
   const { lang, t } = useI18n();
-  const { today, plan, forecast, sinking, recurring } = usePlanData(homeId, items, budgets);
+  const { today, plan, forecast, sinking, recurring, home } = usePlanData(homeId, items, budgets);
+  const balance = home?.balance || null;
 
   // Not paid – this month and last month (bills at the end of the month): recurring bills the bank
   // doesn't show, and every payment you added yourself that the bank statement doesn't show
@@ -16,10 +17,15 @@ function PlanSummary({ homeId, items, budgets, onOpenPlan, onOpenMonth }) {
   const lastMonth = monthKeyOf(new Date(today.getFullYear(), today.getMonth() - 1, 1));
   const months = [lastMonth, monthKeyOf(today)];
   const billRows = months.flatMap((key) =>
-    billStatuses(recurring, items, key, today).rows.filter((row) => row.status === "unpaid" || row.status === "notInBank")
+    billStatuses(recurring, items, key, today, balance).rows.filter((row) => row.status === "unpaid" || row.status === "notInBank")
   );
   const counted = new Set(billRows.filter((row) => row.manual).map((row) => row.manual.id));
-  const missing = notInBank(items);
+  const missing = notInBank(items, balance);
+  // Payments you added after the last statement – only a newer bank file can check them
+  const unchecked = notCheckedYet(items, balance, today);
+  const reach = bankReach(items, balance);
+  const shortDate = (iso) =>
+    new Date(`${iso}T12:00:00`).toLocaleDateString(LOCALES[lang], { day: "numeric", month: "short" });
   const unpaid = [
     ...billRows.map((row) => ({ name: row.entry.description, monthKey: row.due.slice(0, 7) })),
     ...items
@@ -42,6 +48,16 @@ function PlanSummary({ homeId, items, budgets, onOpenPlan, onOpenMonth }) {
             .replace("{n}", unpaid.length)
             .replace("{names}", unpaid.map((row) => row.name).join(", "))}{" "}
           →
+        </button>
+      ) : null}
+      {unchecked.length > 0 && onCheckBank ? (
+        <button type="button" className="unchecked-alert" onClick={onCheckBank}>
+          <span>
+            {t.uncheckedAlert
+              .replace("{date}", shortDate(reach))
+              .replace("{names}", unchecked.map((item) => item.description).join(", "))}
+          </span>
+          <strong>{t.checkBank} →</strong>
         </button>
       ) : null}
       <button type="button" className="plan-summary-part" onClick={onOpenPlan}>

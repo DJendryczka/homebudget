@@ -9,7 +9,7 @@
 //  unknown   – the due date has passed, but there is no bank data that far yet (import a fresh file)
 //  skipped   – you chose "skip" for this month
 import { dateInMonth } from "./recurringMath.js";
-import { firstWord } from "./bankImport.js";
+import { bankReach, firstWord } from "./bankImport.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const EARLY_DAYS = 10; // a bill paid up to 10 days before the due date still counts (e.g. the 1st paid on the 25th)
@@ -57,8 +57,11 @@ function looksLike(item, entry) {
 }
 
 /** The newest date the bank data covers (newest imported transaction), or null. */
-export function bankCoverage(items) {
-  return items.filter((item) => item.importId).reduce((max, item) => (!max || item.date > max ? item.date : max), null);
+// How far the bank data reaches: the newest imported transaction, or the day the statement was
+// exported (saved with the balance at import) – a file exported on 2 Dec shows that nothing
+// happened on 1–2 Dec, even if its last transaction is from 30 Nov.
+export function bankCoverage(items, balance) {
+  return bankReach(items, balance);
 }
 
 // Matches the bills of one month against transactions; `used` = transactions already taken.
@@ -136,14 +139,14 @@ function matchMonth(recurring, items, monthKey, used) {
  * Status of every recurring item (bills and income) in a month.
  * Returns { rows, coverage, counts }.
  */
-export function billStatuses(recurring, items, monthKey, today = new Date()) {
+export function billStatuses(recurring, items, monthKey, today = new Date(), balance = null) {
   // The previous month gets its payments first, so that e.g. a payment on 30 Nov
   // isn't counted for both November and December.
   const used = new Set();
   matchMonth(recurring, items, previousMonthKey(monthKey), used);
   const matches = matchMonth(recurring, items, monthKey, used);
 
-  const coverage = bankCoverage(items);
+  const coverage = bankCoverage(items, balance);
   // The oldest imported transaction – before that day the bank data says nothing
   const coverageStart = items
     .filter((item) => item.importId)

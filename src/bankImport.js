@@ -420,17 +420,47 @@ export function findDuplicatePairs(items) {
 const GRACE_DAYS = 2; // the bank needs a day or two to book a payment
 
 /**
+ * How far the bank data reaches: the newest imported transaction, or the day the statement was
+ * exported (saved with the balance at import), if later. Null without any import.
+ */
+export function bankReach(items, balance = null) {
+  const newest = items.filter((item) => item.importId).reduce((max, item) => (!max || item.date > max ? item.date : max), null);
+  const exported = balance && balance.source === "import" && newest ? balance.date : null;
+  return exported && exported > newest ? exported : newest;
+}
+
+/**
+ * Your own payments the bank data doesn't reach yet (dated after it, up to today) –
+ * they can only be checked with a newer statement. Returns the transactions.
+ */
+export function notCheckedYet(items, balance = null, today = new Date()) {
+  const reach = bankReach(items, balance);
+  if (!reach) return [];
+  const todayDay = dayNumber(
+    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+  );
+  return items.filter(
+    (item) =>
+      !item.importId &&
+      !item.paidElsewhere &&
+      item.type !== "income" &&
+      dayNumber(item.date) + GRACE_DAYS > dayNumber(reach) &&
+      dayNumber(item.date) <= todayDay
+  );
+}
+
+/**
  * Your own entries (by hand or from the bills list) that the bank statement doesn't show:
  * the imported bank data covers the entry's date (plus a couple of days), but no bank
  * transaction matches it (same rules as the duplicate finder). Most likely not paid yet –
  * or paid from another account / in cash (then mark it `paidElsewhere`).
  * Returns a Set of transaction ids.
  */
-export function notInBank(items) {
+export function notInBank(items, balance = null) {
   const bank = items.filter((item) => item.importId);
   if (bank.length === 0) return new Set();
   const from = bank.reduce((min, item) => (item.date < min ? item.date : min), bank[0].date);
-  const to = dayNumber(bank.reduce((max, item) => (item.date > max ? item.date : max), bank[0].date));
+  const to = dayNumber(bankReach(items, balance));
 
   const manual = items.filter((item) => !item.importId);
   const matched = new Set(

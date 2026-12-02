@@ -21,7 +21,11 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
 - **Not in the bank:** after a bank import, every transaction you added yourself that the statement
   should show but doesn't is flagged in the Month list (with a banner) – not paid yet, or mark it
   "paid from another account" (cash, another account). The Översikt alert includes them too
-  (this month and last month) and opens the right month. Översikt warns about
+  (this month and last month) and opens the right month.
+- **How far the statement reaches:** the export day in the bank file's name
+  ("Kontohändelser2026-12-02_1.csv") is saved with the balance, so a payment you added on the
+  30th is checked by a file exported on the 2nd. Payments added after the last statement are
+  listed in Översikt as "not checked yet" with a button to import a new file. Översikt warns about
   unpaid bills this month and last month
 - **Duplicate finder** (Month): payments that are in the app twice – from the bank import and
   entered by you – with "Delete mine" (keeps the bank's), "Not a duplicate", or delete all at once

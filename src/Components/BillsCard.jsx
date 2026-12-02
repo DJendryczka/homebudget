@@ -13,14 +13,14 @@ const ICONS = { paid: "✓", notInBank: "!", unpaid: "!", unknown: "?", upcoming
 // paid / not in the bank / not paid / unknown / upcoming / skipped. "Paid" adds the transaction,
 // "Check against the bank" opens the CSV import. Something you added in the app but the bank
 // statement doesn't show is "not in the bank" until you pay it or mark it paid from another account.
-function BillsCard({ homeId, monthKey, recurring, items, onCheckBank }) {
+function BillsCard({ homeId, monthKey, recurring, items, onCheckBank, balance = null }) {
   const { lang, t } = useI18n();
   const [amounts, setAmounts] = useState({});
   const [error, setError] = useState("");
 
   if (recurring.length === 0) return null;
 
-  const { rows, coverage, counts } = billStatuses(recurring, items, monthKey);
+  const { rows, coverage, counts } = billStatuses(recurring, items, monthKey, new Date(), balance);
   if (rows.length === 0) return null;
 
   const kr = (value) => formatMoney(value, lang, { currency: true });

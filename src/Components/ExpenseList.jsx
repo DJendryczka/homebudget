@@ -12,6 +12,7 @@ import { amountClass, signOf, typeLabel } from "../txType";
 import BillsCard from "./BillsCard";
 import DuplicateFinder from "./DuplicateFinder";
 import { notInBank } from "../bankImport";
+import { useHomeDoc } from "../useHomeDoc";
 import { useRecurring } from "../useRecurring";
 import "./../edit-row.css";
 import "../budget-ui.css";
@@ -96,6 +97,8 @@ function EditRow({ exp, onCancel, onSave }) {
 }
 
 function ExpenseList({ homeId, budgets = {}, onCheckBank, initialMonth }) {
+  // The saved balance tells how far the last bank statement reaches
+  const home = useHomeDoc(homeId);
   const { lang, t } = useI18n();
   const { items } = useExpenses(homeId);
   const { recurring } = useRecurring(homeId);
@@ -120,7 +123,7 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank, initialMonth }) {
   const totalTransfers = sumByType(currentExpenses, "transfer");
   const money = (value) => formatMoney(value, lang, { currency: true });
   // Your own entries the bank statement doesn't show (not paid yet?)
-  const missing = notInBank(items);
+  const missing = notInBank(items, home?.balance);
   // All of them (the statement only covers recent weeks), newest first – click one to open its month
   const missingAll = items.filter((item) => missing.has(item.id));
   const shortDate = (iso) =>
@@ -182,7 +185,14 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank, initialMonth }) {
     <section className="panel">
       <DuplicateFinder homeId={homeId} items={items} />
 
-      <BillsCard homeId={homeId} monthKey={selectedMonth} recurring={recurring} items={items} onCheckBank={onCheckBank} />
+      <BillsCard
+        homeId={homeId}
+        monthKey={selectedMonth}
+        recurring={recurring}
+        items={items}
+        onCheckBank={onCheckBank}
+        balance={home?.balance}
+      />
 
       {missingAll.length > 0 ? (
         <div className="not-in-bank" role="status">
