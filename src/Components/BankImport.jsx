@@ -82,11 +82,17 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
       setSavedBalance(homeSnap.exists() ? homeSnap.data().balance || null : null);
       setPending(parsed.skippedPending);
 
-      const next = markDuplicates(parsed.rows, items).map((row) => ({
+      const suggested = parsed.rows.map((row) => ({
         ...row,
         type: suggestType(row, typeRules),
         category: suggestCategory(row, rules),
-        selected: !row.duplicate,
+      }));
+      const next = markDuplicates(suggested, items).map((row) => ({
+        ...row,
+        // A possible duplicate is by default merged into the existing transaction
+        // (it gets the bank's exact amount and date) instead of being added twice
+        selected: row.duplicate !== "existing",
+        mode: row.duplicate === "possible" ? "merge" : "new",
         changed: false,
         changedType: false,
       }));
@@ -148,6 +154,17 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
       for (let start = 0; start < selected.length; start += BATCH_SIZE) {
         const batch = writeBatch(db);
         selected.slice(start, start + BATCH_SIZE).forEach((row) => {
+          if (row.mode === "merge" && row.duplicateOf) {
+            // Your own transaction stays (description, category, type) but gets the bank's
+            // exact amount and date, and the import id so the next import recognises it
+            batch.update(doc(db, "homes", homeId, "expenses", row.duplicateOf.id), {
+              amount: row.amount,
+              date: row.date,
+              importId: row.importId,
+              ...(row.duplicateOf.type === "transfer" ? { direction: row.direction } : {}),
+            });
+            return;
+          }
           batch.set(doc(collection(db, "homes", homeId, "expenses")), {
             description: row.description.slice(0, 200),
             amount: row.amount,
@@ -195,7 +212,14 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
       setRows((current) =>
         current.map((row) => (done.has(row.importId) ? { ...row, duplicate: "existing", selected: false } : row))
       );
-      setNotice({ kind: "ok", text: fill(t.importDone, selected.length) });
+      const merged = selected.filter((row) => row.mode === "merge" && row.duplicateOf).length;
+      setNotice({
+        kind: "ok",
+        text:
+          merged > 0
+            ? t.importDoneMerged.replace("{n}", selected.length - merged).replace("{m}", merged)
+            : fill(t.importDone, selected.length),
+      });
     } catch (err) {
       console.error("Import failed:", err);
       setNotice({ kind: "error", text: t.addError });
@@ -284,11 +308,7 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
                   <strong>{row.description}</strong>
                   <span>
                     {row.date}
-                    {row.duplicate ? (
-                      <em className={`import-badge ${row.duplicate}`}>
-                        {row.duplicate === "existing" ? t.dupExisting : t.dupPossible}
-                      </em>
-                    ) : null}
+                    {row.duplicate === "existing" ? <em className="import-badge existing">{t.dupExisting}</em> : null}
                   </span>
                 </div>
                 <span className={`import-amount ${amountClass(row)}`}>
@@ -320,6 +340,24 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
                     </option>
                   ))}
                 </select>
+                {row.duplicate === "possible" && row.duplicateOf ? (
+                    <div className="import-dup">
+                      <span>
+                        {t.dupAlready
+                          .replace("{name}", row.duplicateOf.description)
+                          .replace("{amount}", formatMoney(row.duplicateOf.amount, lang, { currency: true }))
+                          .replace("{date}", row.duplicateOf.date)}
+                      </span>
+                      <select
+                        value={row.mode}
+                        aria-label={t.dupPossible}
+                        onChange={(event) => update(row.importId, { mode: event.target.value })}
+                      >
+                        <option value="merge">{t.dupMerge}</option>
+                        <option value="new">{t.dupNew}</option>
+                      </select>
+                    </div>
+                  ) : null}
               </li>
             ))}
           </ul>

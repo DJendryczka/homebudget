@@ -288,36 +288,87 @@ export function suggestCategory(row, learned = {}) {
 // ---------- Duplicates ----------
 
 const DAY = 24 * 60 * 60 * 1000;
-const POSSIBLE_WINDOW_DAYS = 4;
+// How far apart (in days) your own entry and the bank's booking may be. A bill is often entered
+// when the invoice comes or the payment is set up, and booked by the bank days or weeks later.
+const WINDOW_SAME_NAME_EXACT = 20; // same name and exactly the same amount
+const WINDOW_SAME_NAME = 10; // same name, similar amount
+const WINDOW_OTHER = 6; // exactly the same amount, or the same category with a similar amount
 
 function dayNumber(iso) {
   return Math.round(Date.UTC(...iso.split("-").map((v, i) => (i === 1 ? Number(v) - 1 : Number(v)))) / DAY);
 }
 
+// First "real" word of a description: "53598793 Kraftringen Nät Ab" -> "kraftringen"
+export function firstWord(text) {
+  const word = String(text)
+    .toLowerCase()
+    .replace(/[0-9]+/g, " ")
+    .replace(/[^\p{L}\s]/gu, " ")
+    .split(/\s+/)
+    .find((part) => part.length >= 3);
+  return word || "";
+}
+
+// Similar amount: ±25 % from 1 000 kr (bills that vary, e.g. electricity), ±10 % for smaller amounts
+function similarAmount(a, b) {
+  const base = Math.max(a, b);
+  return Math.abs(a - b) <= base * (base >= 1000 ? 0.25 : 0.1);
+}
+
 /**
- * Marks rows that are already in the app:
- *  - "existing": imported before (same importId)
- *  - "possible": a transaction you added by hand (or from the recurring list) with the same
- *    amount and direction (in/out), at most 4 days away – the bank often books a day or a few later.
- *    Each such transaction can only "use up" one row.
+ * Marks rows that are already in the app. Rows need `category` (suggested) set.
+ *  - "existing": imported before (same importId) – locked
+ *  - "possible": a transaction you added by hand or from the bills list, with the same direction
+ *    (in/out) – see the passes below for how close the amount, name and date must be.
+ *    E.g. you entered "Kraftringen 1 766 kr" on the 18th and the bank booked it on the 30th.
+ *    `duplicateOf` holds that transaction.
+ * The passes go from the surest match to the loosest, each transaction can only be used once,
+ * and the closest amount, then the closest date wins.
  */
 export function markDuplicates(rows, items) {
   const imported = new Set(items.filter((item) => item.importId).map((item) => item.importId));
   const manual = items
     .filter((item) => !item.importId)
-    .map((item) => ({ key: `${item.amount.toFixed(2)}|${flowOf(item)}`, day: dayNumber(item.date), used: false }));
+    .map((item) => ({ item, flow: flowOf(item), day: dayNumber(item.date), word: firstWord(item.description), used: false }));
 
-  return rows.map((row) => {
-    if (imported.has(row.importId)) return { ...row, duplicate: "existing" };
-    const key = `${row.amount.toFixed(2)}|${row.direction}`;
+  const result = rows.map((row) =>
+    imported.has(row.importId) ? { ...row, duplicate: "existing", duplicateOf: null } : { ...row, duplicate: null, duplicateOf: null }
+  );
+
+  const near = (candidate, row, days) =>
+    !candidate.used && candidate.flow === row.direction && Math.abs(candidate.day - dayNumber(row.date)) <= days;
+
+  const claim = (row, days, test) => {
     const day = dayNumber(row.date);
     const match = manual
-      .filter((item) => !item.used && item.key === key && Math.abs(item.day - day) <= POSSIBLE_WINDOW_DAYS)
-      .sort((a, b) => Math.abs(a.day - day) - Math.abs(b.day - day))[0];
-    if (match) {
-      match.used = true;
-      return { ...row, duplicate: "possible" };
-    }
-    return { ...row, duplicate: null };
-  });
+      .filter((candidate) => near(candidate, row, days) && test(candidate))
+      .sort(
+        (a, b) =>
+          Math.abs(a.item.amount - row.amount) - Math.abs(b.item.amount - row.amount) ||
+          Math.abs(a.day - day) - Math.abs(b.day - day)
+      )[0];
+    if (!match) return;
+    match.used = true;
+    row.duplicate = "possible";
+    row.duplicateOf = match.item;
+  };
+
+  const exact = (candidate, row) => Math.abs(candidate.item.amount - row.amount) < 0.005;
+  const sameName = (candidate, row) => {
+    const word = firstWord(row.description);
+    return word !== "" && candidate.word === word;
+  };
+  const pass = (days, test) =>
+    result.filter((row) => !row.duplicate).forEach((row) => claim(row, days, (candidate) => test(candidate, row)));
+
+  // 1. Same name ("Kraftringen" = "53598793 Kraftringen Nät Ab") and exactly the same amount – up to 20 days apart
+  pass(WINDOW_SAME_NAME_EXACT, (candidate, row) => sameName(candidate, row) && exact(candidate, row));
+  // 2. Exactly the same amount, any name – up to 6 days apart
+  pass(WINDOW_OTHER, (candidate, row) => exact(candidate, row));
+  // 3. Same name, similar amount (e.g. an electricity bill you estimated) – up to 10 days apart
+  pass(WINDOW_SAME_NAME, (candidate, row) => sameName(candidate, row) && similarAmount(candidate.item.amount, row.amount));
+  // 4. Same category, similar amount – up to 6 days apart (only what's left)
+  pass(WINDOW_OTHER, (candidate, row) => candidate.item.category === row.category && similarAmount(candidate.item.amount, row.amount));
+
+  return result;
 }

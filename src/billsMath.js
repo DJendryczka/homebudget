@@ -6,9 +6,11 @@
 //  unknown   – the due date has passed, but there is no bank data that far yet (import a fresh file)
 //  skipped   – you chose "skip" for this month
 import { dateInMonth } from "./recurringMath.js";
+import { firstWord } from "./bankImport.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const EARLY_DAYS = 10; // a bill paid up to 10 days before the due date still counts (e.g. the 1st paid on the 25th)
+const EARLY_DAYS_SAME_NAME = 20; // with the same name (e.g. entered by hand when the invoice came)
 const GRACE_DAYS = 2; // the bank needs a day or two to book a payment
 
 function dayNumber(iso) {
@@ -29,17 +31,6 @@ function previousMonthKey(monthKey) {
 function lastDayOfMonth(monthKey) {
   const [year, month] = monthKey.split("-").map(Number);
   return `${monthKey}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`;
-}
-
-// First "real" word of a description: "54043716 Synsam/Payex Sverige Ab" -> "synsam"
-function firstWord(text) {
-  const word = String(text)
-    .toLowerCase()
-    .replace(/[0-9]+/g, " ")
-    .replace(/[^\p{L}\s]/gu, " ")
-    .split(/\s+/)
-    .find((part) => part.length >= 3);
-  return word || "";
 }
 
 function amountClose(item, entry) {
@@ -78,14 +69,17 @@ function matchMonth(recurring, items, monthKey, used) {
       // 1. Added straight from this bill in this month
       let match = items.find((item) => !used.has(item.id) && item.recurringId === entry.id && item.monthKey === monthKey);
 
-      // 2. From the bank / by hand: from 10 days before the due date until the end of the month,
-      //    the closest date wins, then the closest amount
+      // 2. From the bank / by hand: from 10 days before the due date (20 with the same name)
+      //    until the end of the month; the closest date wins, then the closest amount
       if (!match) {
-        const from = dayNumber(due) - EARLY_DAYS;
+        const word = firstWord(entry.description);
         const to = dayNumber(monthEnd);
         match = items
           .filter((item) => !used.has(item.id) && !item.recurringId && looksLike(item, entry))
-          .filter((item) => dayNumber(item.date) >= from && dayNumber(item.date) <= to)
+          .filter((item) => {
+            const early = word !== "" && firstWord(item.description) === word ? EARLY_DAYS_SAME_NAME : EARLY_DAYS;
+            return dayNumber(item.date) >= dayNumber(due) - early && dayNumber(item.date) <= to;
+          })
           .sort(
             (a, b) =>
               Math.abs(dayNumber(a.date) - dayNumber(due)) - Math.abs(dayNumber(b.date) - dayNumber(due)) ||

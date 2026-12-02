@@ -254,7 +254,8 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
       "check main amount"
-      ".     cat  swap";
+      ".     cat  swap"
+      ".     dup  dup";
     row-gap: 8px;
   }
 
@@ -263,10 +264,44 @@
   .import-list .import-amount { grid-area: amount; }
   .import-list .import-swap { grid-area: swap; justify-self: end; }
   .import-list li > select { grid-area: cat; font-size: 16px; }
+  .import-list li > .import-dup { grid-area: dup; }
   .import-toolbar select { font-size: 16px; }
 
   .import-footer button {
     width: 100%;
     height: 48px;
+  }
+}
+
+/* Possible duplicate: what's already there + what to do */
+.import-dup {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #fbf0e4;
+  font-size: 0.78rem;
+  color: #7c2d12;
+}
+
+.import-dup select {
+  height: 32px;
+  border: 1px solid rgba(124, 45, 18, 0.25);
+  background: #fff;
+  color: #2a2118;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 800px) {
+  .import-dup select {
+    width: 100%;
+    font-size: 16px;
+    height: 38px;
   }
 }
