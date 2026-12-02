@@ -238,6 +238,9 @@ function PlanCard({ homeId, data }) {
               ) : null}
 
               <p className="plan-foot">{fill(t.forecastBasis, { months: monthRange(forecast.months, lang) })}</p>
+              {forecast.months.length < 2 ? (
+                <p className="plan-thin">{fill(t.forecastThin, { months: monthRange(forecast.months, lang) })}</p>
+              ) : null}
             </>
           )}
         </section>

@@ -329,3 +329,15 @@
   text-align: left;
   cursor: pointer;
 }
+
+/* Forecast based on too little history */
+.plan-thin {
+  display: block;
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #fbf0e4;
+  color: #7c2d12;
+  font-size: 0.75rem;
+  font-weight: 600;
+}

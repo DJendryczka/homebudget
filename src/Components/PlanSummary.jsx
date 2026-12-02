@@ -1,5 +1,5 @@
 import { useI18n } from "../i18n";
-import { LOCALES, formatMoney } from "../format";
+import { LOCALES, formatMoney, monthRange } from "../format";
 import { usePlanData } from "../usePlanData";
 import { billStatuses } from "../billsMath";
 import "../plan.css";
@@ -51,7 +51,13 @@ function PlanSummary({ homeId, items, budgets, onOpenPlan, onOpenMonth }) {
         {forecast.months.length > 0 ? (
           <>
             <strong className={`plan-big ${left < 0 ? "money-out" : "money-in"}`}>≈ {kr(left)}</strong>
-            <small>{sinking.totalMonthly > 0 ? t.afterSetAside.replace("{amount}", kr(sinking.totalMonthly)) : t.leftAtEnd}</small>
+            <small>
+              {t.leftAtEnd}
+              {sinking.totalMonthly > 0 ? `, ${t.afterSetAside.replace("{amount}", kr(sinking.totalMonthly))}` : ""}
+            </small>
+            {forecast.months.length < 2 ? (
+              <small className="plan-thin">{t.forecastThin.replace("{months}", monthRange(forecast.months, lang))}</small>
+            ) : null}
           </>
         ) : (
           <small>{t.noHistory}</small>
