@@ -40,20 +40,20 @@ function amountClose(item, entry) {
   return Math.abs(item.amount - entry.amount) <= entry.amount * (entry.amount >= 1000 ? 0.25 : 0.1);
 }
 
-// Same bill? Same type and either the same category and a similar amount,
-// or (if the category differs) almost the same amount and the same first word in the description,
-// or – for a bank transaction from 1 000 kr – exactly the same amount under any name
-// (a mortgage you call "Mortgage" is booked as "Xyz Bolån").
+// Same bill? Same type and
+//  - the same first word in the description ("Kraftringen" = "53598793 Kraftringen Nät Ab") and
+//    a similar amount (bills that vary, e.g. electricity), or
+//  - the same category and almost the same amount (±2 %) – two insurances of 149 and 159 kr
+//    from different companies are not the same bill, or
+//  - for a bank transaction from 1 000 kr: exactly the same amount under any name
+//    (a mortgage you call "Mortgage" is booked as "Xyz Bolån").
 function looksLike(item, entry) {
   if (item.type !== entry.type) return false;
-  if (item.category === entry.category && amountClose(item, entry)) return true;
-  if (item.importId && entry.amount >= 1000 && Math.abs(item.amount - entry.amount) < 0.005) return true;
   const word = firstWord(entry.description);
-  return (
-    word !== "" &&
-    Math.abs(item.amount - entry.amount) <= entry.amount * 0.03 &&
-    firstWord(item.description) === word
-  );
+  if (word !== "" && firstWord(item.description) === word && amountClose(item, entry)) return true;
+  if (item.category === entry.category && Math.abs(item.amount - entry.amount) <= Math.max(item.amount, entry.amount) * 0.02)
+    return true;
+  return Boolean(item.importId) && entry.amount >= 1000 && Math.abs(item.amount - entry.amount) < 0.005;
 }
 
 /** The newest date the bank data covers (newest imported transaction), or null. */

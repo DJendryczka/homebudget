@@ -376,13 +376,14 @@ export function markDuplicates(rows, items) {
   pass(WINDOW_OTHER, (candidate, row) => exact(candidate, row));
   // 3. Same name, similar amount (e.g. an electricity bill you estimated) – up to 10 days apart
   pass(WINDOW_SAME_NAME, (candidate, row) => sameName(candidate, row) && similarAmount(candidate.item.amount, row.amount));
-  // 4. Same category, close amount (±10 %, names differ so it must be closer) – up to 6 days apart.
-  //    Keeps two different suppliers in one category apart (e.g. two electricity bills of 1 800 and 2 000 kr).
+  // 4. Same category, almost the same amount (±2 %, the names differ so the amount must say it) –
+  //    up to 6 days apart. Keeps two different suppliers in one category apart
+  //    (e.g. two insurances of 149 and 159 kr, or two electricity bills of 1 800 and 2 000 kr).
   pass(
     WINDOW_OTHER,
     (candidate, row) =>
       candidate.item.category === row.category &&
-      Math.abs(candidate.item.amount - row.amount) <= Math.max(candidate.item.amount, row.amount) * 0.1
+      Math.abs(candidate.item.amount - row.amount) <= Math.max(candidate.item.amount, row.amount) * 0.02
   );
   // 5. Big amount, exactly the same, any name – up to 14 days apart ("Mortgage" on the 17th = "Xyz Bolån" on the 27th)
   pass(WINDOW_BIG, (candidate, row) => row.amount >= BIG_AMOUNT && exact(candidate, row));
