@@ -1,0 +1,188 @@
+import { useState } from "react";
+import { arrayRemove, arrayUnion, collection, doc, updateDoc, writeBatch } from "firebase/firestore";
+import { auth, db } from "../firebase";
+import { useI18n } from "../i18n";
+import { billStatuses } from "../billsMath";
+import { LOCALES, amountForInput, formatMoney, parseAmount } from "../format";
+import "../recurring.css";
+import "../bills.css";
+
+const ICONS = { paid: "✓", unpaid: "!", unknown: "?", upcoming: "◷", skipped: "–" };
+
+// Month tab: checklist of the month's recurring bills (and income) with a status for each:
+// paid / not paid / unknown / upcoming / skipped. "Paid" adds the transaction,
+// "Check against the bank" opens the CSV import.
+function BillsCard({ homeId, monthKey, recurring, items, onCheckBank }) {
+  const { lang, t } = useI18n();
+  const [amounts, setAmounts] = useState({});
+  const [error, setError] = useState("");
+
+  if (recurring.length === 0) return null;
+
+  const { rows, coverage, counts } = billStatuses(recurring, items, monthKey);
+  if (rows.length === 0) return null;
+
+  const kr = (value) => formatMoney(value, lang, { currency: true });
+  const shortDate = (iso) =>
+    new Date(`${iso}T12:00:00`).toLocaleDateString(LOCALES[lang], { day: "numeric", month: "short" });
+  const [year, month] = monthKey.split("-").map(Number);
+  const monthName = new Date(year, month - 1, 1).toLocaleString(LOCALES[lang], { month: "long" });
+  const amountText = (entry) => amounts[entry.id] ?? amountForInput(entry.amount, lang);
+  const open = rows.filter((row) => row.status !== "paid" && row.status !== "skipped");
+
+  const label = (row) => {
+    const income = row.entry.type === "income";
+    if (row.status === "paid") return income ? t.billReceived : t.billPaid;
+    if (row.status === "unpaid") return income ? t.billNotReceived : t.billUnpaid;
+    return { unknown: t.billUnknown, upcoming: t.billUpcoming, skipped: t.billSkipped }[row.status];
+  };
+
+  // "Paid" – adds the transaction(s) with the amount you entered, dated on the due date.
+  // Not awaited, works without signal (see AddExpense).
+  const markPaid = (list) => {
+    if (!auth.currentUser) return;
+    const values = list.map((row) => parseAmount(amountText(row.entry)));
+    if (values.some((value) => value === null)) {
+      setError(t.invalidAmount);
+      return;
+    }
+    setError("");
+    try {
+      const batch = writeBatch(db);
+      list.forEach((row, index) => {
+        batch.set(doc(collection(db, "homes", homeId, "expenses")), {
+          description: row.entry.description,
+          amount: values[index],
+          category: row.entry.category,
+          type: row.entry.type,
+          date: row.due,
+          ...(row.entry.type === "transfer" ? { direction: "out" } : {}),
+          createdAt: new Date(),
+          createdBy: auth.currentUser.uid,
+          recurringId: row.entry.id,
+        });
+      });
+      batch.commit().catch((err) => {
+        console.error("Could not mark bills as paid:", err);
+        setError(t.addError);
+      });
+    } catch (err) {
+      console.error("Could not mark bills as paid:", err);
+      setError(t.addError);
+    }
+  };
+
+  const setSkipped = (entry, skip) => {
+    setError("");
+    updateDoc(doc(db, "homes", homeId, "recurring", entry.id), {
+      skippedMonths: skip ? arrayUnion(monthKey) : arrayRemove(monthKey),
+    }).catch((err) => {
+      console.error("Could not update recurring transaction:", err);
+      setError(t.recurringError);
+    });
+  };
+
+  const summary = [
+    ["paid", t.billsPaidCount],
+    ["unpaid", t.billsUnpaidCount],
+    ["unknown", t.billsUnknownCount],
+    ["upcoming", t.billsUpcomingCount],
+  ].filter(([status]) => counts[status] > 0);
+
+  return (
+    <div className="bills">
+      <div className="due-head">
+        <div>
+          <h3>{t.billsTitle.replace("{month}", monthName)}</h3>
+          <div className="bills-summary">
+            {summary.map(([status, text]) => (
+              <span key={status} className={`bill-chip ${status}`}>
+                {ICONS[status]} {text.replace("{n}", counts[status])}
+              </span>
+            ))}
+          </div>
+          <p>{coverage ? t.billsCoverage.replace("{date}", shortDate(coverage)) : t.billsNoCoverage}</p>
+          {counts.unknown > 0 ? <p>{t.billsUnknownHint}</p> : null}
+        </div>
+        <div className="bills-actions">
+          {onCheckBank ? (
+            <button type="button" className={counts.unknown > 0 || !coverage ? "primary" : "quiet"} onClick={onCheckBank}>
+              {t.checkBank}
+            </button>
+          ) : null}
+          {open.length > 1 ? (
+            <button type="button" className="quiet" onClick={() => markPaid(open)}>
+              {t.markAllPaid}
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {open.length === 0 ? <p className="bills-done">✓ {t.billsAllPaid.replace("{month}", monthName)}</p> : null}
+
+      <ul className="bills-list">
+        {rows.map((row) => (
+          <li key={row.entry.id} className={`bill ${row.status}`}>
+            <span className={`bill-status ${row.status}`} title={label(row)}>
+              {ICONS[row.status]}
+            </span>
+            <div className="recurring-main">
+              <strong>{row.entry.description}</strong>
+              <span>
+                {label(row)}
+                {row.match
+                  ? ` · ${shortDate(row.match.date)} · ${row.match.importId ? t.billFromBank : t.billAddedInApp}`
+                  : ` · ${t.billDue} ${shortDate(row.due)}`}
+              </span>
+            </div>
+
+            {row.status === "paid" ? (
+              <span className="bill-amount">{kr(row.match.amount)}</span>
+            ) : row.status === "skipped" ? (
+              <span className="bill-amount muted">{kr(row.entry.amount)}</span>
+            ) : (
+              <label className="due-amount">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-label={`${t.amount}: ${row.entry.description}`}
+                  value={amountText(row.entry)}
+                  onChange={(event) => {
+                    setAmounts({ ...amounts, [row.entry.id]: event.target.value });
+                    if (error) setError("");
+                  }}
+                />
+              </label>
+            )}
+
+            <div className="row-actions">
+              {row.status === "skipped" ? (
+                <button type="button" className="quiet" onClick={() => setSkipped(row.entry, false)}>
+                  {t.undoSkip}
+                </button>
+              ) : row.status !== "paid" ? (
+                <>
+                  <button type="button" className="primary small" onClick={() => markPaid([row])}>
+                    {row.entry.type === "income" ? t.billReceived : t.billPaid}
+                  </button>
+                  <button type="button" className="quiet" onClick={() => setSkipped(row.entry, true)}>
+                    {t.skip}
+                  </button>
+                </>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export default BillsCard;

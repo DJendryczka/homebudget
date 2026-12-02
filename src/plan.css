@@ -314,3 +314,18 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Översikt: bills not paid */
+.unpaid-alert {
+  grid-column: 1 / -1;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 12px;
+  background: #c2410c;
+  color: #fff7ed;
+  font: inherit;
+  font-weight: 650;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}

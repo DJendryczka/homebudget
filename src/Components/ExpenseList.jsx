@@ -9,7 +9,7 @@ import { amountForInput, formatMoney, parseAmount } from "../format";
 import BudgetBars from "./BudgetBars";
 import TypeOptions from "./TypeOptions";
 import { amountClass, signOf, typeLabel } from "../txType";
-import RecurringDue from "./RecurringDue";
+import BillsCard from "./BillsCard";
 import { useRecurring } from "../useRecurring";
 import "./../edit-row.css";
 import "../budget-ui.css";
@@ -93,7 +93,7 @@ function EditRow({ exp, onCancel, onSave }) {
   );
 }
 
-function ExpenseList({ homeId, budgets = {} }) {
+function ExpenseList({ homeId, budgets = {}, onCheckBank }) {
   const { lang, t } = useI18n();
   const { items } = useExpenses(homeId);
   const { recurring } = useRecurring(homeId);
@@ -162,7 +162,7 @@ function ExpenseList({ homeId, budgets = {} }) {
 
   return (
     <section className="panel">
-      <RecurringDue homeId={homeId} monthKey={selectedMonth} recurring={recurring} items={items} />
+      <BillsCard homeId={homeId} monthKey={selectedMonth} recurring={recurring} items={items} onCheckBank={onCheckBank} />
 
       <div className="totals">
         <div className="total total-in">

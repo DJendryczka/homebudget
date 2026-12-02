@@ -11,8 +11,12 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
   not counted as income or expenses) with category and date, editing and deletion
 - **Monthly budgets** per category with progress bars; "Suggest from history" fills them in from the
   average of the last 3 full months (rounded up to the nearest 100)
-- **Recurring transactions** (rent, electricity, salary…): defined once in Settings; each month they
-  show up under Month as a "To add" list – adjust the amount, add one or all, or skip
+- **Recurring transactions** (rent, electricity, salary…) defined once in Settings, and a **bills
+  checklist** per month under Month: each bill is *paid* (a matching transaction from the bank import
+  or added in the app – from 10 days before the due date), *upcoming*, *not paid* (due date passed and
+  the bank data covers it) or *unknown* (no bank data that far yet – "Check against the bank" opens
+  the import). "Paid" adds the transaction; bills can be skipped for a month. Översikt warns about
+  unpaid bills this month and last month
 - **Bank import (CSV)**: tested with ICA Banken (also recognises the usual Swedbank/Handelsbanken/SEB/Nordea
   column names). Preview with suggested categories, pending amounts skipped, already imported rows and
   possible duplicates unchecked. Categories you change are remembered per home (`categoryRules`)

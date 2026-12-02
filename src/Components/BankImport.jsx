@@ -18,11 +18,14 @@ function fill(text, n) {
 // Import of a bank statement (CSV): preview with suggested categories,
 // duplicates unchecked, then save in batches. Changed categories are
 // remembered on the home (categoryRules) for the next import.
-function BankImport({ homeId }) {
+function BankImport({ homeId, open: openProp, onOpenChange }) {
   const { lang, t } = useI18n();
   const { items } = useExpenses(homeId);
   const fileRef = useRef(null);
-  const [open, setOpen] = useState(false);
+  // Can be opened from outside (the "Check against the bank" button in the bills card)
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (value) => (onOpenChange ? onOpenChange(value) : setOpenState(value));
   const [rows, setRows] = useState([]);
   const [month, setMonth] = useState("all");
   const [learned, setLearned] = useState({});
@@ -203,14 +206,14 @@ function BankImport({ homeId }) {
 
   if (!open) {
     return (
-      <button type="button" className="import-open" onClick={() => setOpen(true)}>
+      <button type="button" className="import-open" id="bank-import" onClick={() => setOpen(true)}>
         <span aria-hidden="true">⇪</span> {t.importOpen}
       </button>
     );
   }
 
   return (
-    <section className="import">
+    <section className="import" id="bank-import">
       <div className="import-head">
         <div>
           <h2>{t.importTitle}</h2>

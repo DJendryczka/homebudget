@@ -31,7 +31,7 @@ function monthLabel(key, lang) {
   return new Date(year, month - 1, 1).toLocaleString(LOCALES[lang], { month: "short", year: "numeric" });
 }
 
-function Overview({ homeId, homeName, budgets = {}, onOpenPlan }) {
+function Overview({ homeId, homeName, budgets = {}, onOpenPlan, onOpenMonth }) {
   const { lang, t } = useI18n();
   const { items } = useExpenses(homeId);
   const currentYear = String(new Date().getFullYear());
@@ -132,7 +132,7 @@ function Overview({ homeId, homeName, budgets = {}, onOpenPlan }) {
         </select>
       </div>
 
-      <PlanSummary homeId={homeId} items={items} budgets={budgets} onOpenPlan={onOpenPlan} />
+      <PlanSummary homeId={homeId} items={items} budgets={budgets} onOpenPlan={onOpenPlan} onOpenMonth={onOpenMonth} />
 
       <div className="dash-top">
         <div className="dash-card">

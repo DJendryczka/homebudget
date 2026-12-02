@@ -28,6 +28,9 @@ function App() {
   const [homeError, setHomeError] = useState("");
   const [access, setAccess] = useState(null);
   const [tab, setTab] = useState("overview");
+  // The bank import can be opened from the bills card ("Check against the bank").
+  // (All hooks must sit here, before the early returns below.)
+  const [importOpen, setImportOpen] = useState(false);
   const { t } = useI18n();
   const admin = isSuperAdmin(user);
   const online = useOnline();
@@ -107,6 +110,13 @@ function App() {
   if (admin) tabs.push(["admin", t.navAdmin]);
 
   // Switching tabs starts at the top of the page (important with the bottom bar on the phone)
+  const checkBank = () => {
+    setImportOpen(true);
+    requestAnimationFrame(() =>
+      document.getElementById("bank-import")?.scrollIntoView({ behavior: "smooth", block: "start" })
+    );
+  };
+
   const changeTab = (id) => {
     setTab(id);
     window.scrollTo(0, 0);
@@ -146,13 +156,14 @@ function App() {
             homeName={home.name}
             budgets={home.budgets || {}}
             onOpenPlan={() => changeTab("plan")}
+            onOpenMonth={() => changeTab("month")}
           />
         ) : null}
         {tab === "month" ? (
           <>
             <AddExpense homeId={home.id} />
-            <BankImport homeId={home.id} />
-            <ExpenseList homeId={home.id} budgets={home.budgets || {}} />
+            <BankImport homeId={home.id} open={importOpen} onOpenChange={setImportOpen} />
+            <ExpenseList homeId={home.id} budgets={home.budgets || {}} onCheckBank={checkBank} />
           </>
         ) : null}
         {tab === "plan" ? <PlanPage homeId={home.id} budgets={home.budgets || {}} /> : null}
