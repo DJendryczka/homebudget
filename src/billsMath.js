@@ -9,7 +9,7 @@
 //  unknown   – the due date has passed, but there is no bank data that far yet (import a fresh file)
 //  skipped   – you chose "skip" for this month
 import { dateInMonth } from "./recurringMath.js";
-import { bankReach, firstWord } from "./bankImport.js";
+import { bankReach, checkDay, firstWord } from "./bankImport.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const EARLY_DAYS = 10; // a bill paid up to 10 days before the due date still counts (e.g. the 1st paid on the 25th)
@@ -165,7 +165,7 @@ export function billStatuses(recurring, items, monthKey, today = new Date(), bal
       let status;
       if (entry.skippedMonths.includes(monthKey)) status = "skipped";
       else if (bank) status = "paid";
-      else if (manual && (manual.paidElsewhere || !covered(manual.date > due ? manual.date : due))) status = "paid";
+      else if (manual && (manual.paidElsewhere || !covered(checkDay(manual) > due ? checkDay(manual) : due))) status = "paid";
       else if (manual) status = "notInBank";
       else if (due > todayIso) status = "upcoming";
       else if (covered(due)) status = "unpaid";

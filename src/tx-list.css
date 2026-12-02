@@ -372,3 +372,12 @@
   cursor: pointer;
   min-height: 0;
 }
+
+/* Paid late ("paid now") – waiting for the bank statement */
+.tx-flag-wait {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #ede9e3;
+  color: #57534e;
+  font-weight: 600;
+}

@@ -40,6 +40,7 @@
 .bill-status.unpaid { background: #c2410c; color: #fff7ed; }
 .bill-chip.notInBank,
 .bill-status.notInBank { background: #f59e0b; color: #fff; }
+.bills-list li.waiting .bill-status { background: #ede9e3; color: #57534e; }
 .bill-chip.unknown,
 .bill-status.unknown { background: #ece7df; color: #6b5e52; }
 .bill-chip.upcoming,

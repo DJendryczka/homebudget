@@ -25,7 +25,11 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
 - **How far the statement reaches:** the export day in the bank file's name
   ("Kontohändelser2026-12-02_1.csv") is saved with the balance, so a payment you added on the
   30th is checked by a file exported on the 2nd. Payments added after the last statement are
-  listed in Översikt as "not checked yet" with a button to import a new file. Översikt warns about
+  listed in Översikt as "not checked yet" with a button to import a new file.
+- **Paid late:** "Paid now" on a flagged payment saves the day you paid (`paidOn`); it waits for the
+  bank (◷) instead of being flagged. The next import matches the bank booking around that day –
+  any name, almost the same amount, preferring the same name, the same category and bill payments
+  over card purchases – and the payment keeps its own month (the bank's day is saved as `bankDate`). Översikt warns about
   unpaid bills this month and last month
 - **Duplicate finder** (Month): payments that are in the app twice – from the bank import and
   entered by you – with "Delete mine" (keeps the bank's), "Not a duplicate", or delete all at once

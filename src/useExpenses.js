@@ -43,6 +43,8 @@ export function useExpenses(homeId) {
             pending: docSnap.metadata.hasPendingWrites,
             notDuplicate: data.notDuplicate === true,
             paidElsewhere: data.paidElsewhere === true,
+            paidOn: typeof data.paidOn === "string" ? data.paidOn : null,
+            bankDate: typeof data.bankDate === "string" ? data.bankDate : null,
           };
         });
         next.sort((a, b) => b.date.localeCompare(a.date));

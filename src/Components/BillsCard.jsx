@@ -60,6 +60,8 @@ function BillsCard({ homeId, monthKey, recurring, items, onCheckBank, balance = 
           category: row.entry.category,
           type: row.entry.type,
           date: row.due,
+          // The day you said it was paid – the bank booking is looked for around it
+          paidOn: new Date().toLocaleDateString("sv-SE"),
           ...(row.entry.type === "transfer" ? { direction: "out" } : {}),
           createdAt: new Date(),
           createdBy: auth.currentUser.uid,
@@ -85,10 +87,27 @@ function BillsCard({ homeId, monthKey, recurring, items, onCheckBank, balance = 
     });
   };
 
+  // Paid late, just now – wait for the bank to show it
+  const markPaidNow = (item) => {
+    setError("");
+    updateDoc(doc(db, "homes", homeId, "expenses", item.id), { paidOn: new Date().toLocaleDateString("sv-SE") }).catch(
+      (err) => {
+        console.error("Could not update transaction:", err);
+        setError(t.addError);
+      }
+    );
+  };
+
+  // You marked it paid (late), the bank statement doesn't reach that day yet
+  const waiting = (row) =>
+    row.status === "paid" && !row.bank && row.manual && row.manual.paidOn && !row.manual.paidElsewhere && Boolean(coverage);
+
   const source = (row) => {
     const income = row.entry.type === "income";
     if (row.bank) return t.billFromBank;
     if (row.manual.paidElsewhere) return (income ? t.billReceivedElsewhere : t.billPaidElsewhere).toLowerCase();
+    if (row.status === "paid" && row.manual.paidOn && coverage)
+      return t.paidWaiting.replace("{date}", shortDate(row.manual.paidOn));
     if (row.status === "paid") return coverage ? t.billNotConfirmed : t.billAddedInApp;
     return t.billAddedInApp;
   };
@@ -140,13 +159,13 @@ function BillsCard({ homeId, monthKey, recurring, items, onCheckBank, balance = 
         </div>
       </div>
 
-      {open.length === 0 ? <p className="bills-done">✓ {t.billsAllPaid.replace("{month}", monthName)}</p> : null}
+      {open.length === 0 && !rows.some(waiting) ? <p className="bills-done">✓ {t.billsAllPaid.replace("{month}", monthName)}</p> : null}
 
       <ul className="bills-list">
         {rows.map((row) => (
-          <li key={row.entry.id} className={`bill ${row.status}`}>
+          <li key={row.entry.id} className={`bill ${row.status}${waiting(row) ? " waiting" : ""}`}>
             <span className={`bill-status ${row.status}`} title={label(row)}>
-              {ICONS[row.status]}
+              {waiting(row) ? "◷" : ICONS[row.status]}
             </span>
             <div className="recurring-main">
               <strong>{row.entry.description}</strong>
@@ -183,9 +202,14 @@ function BillsCard({ homeId, monthKey, recurring, items, onCheckBank, balance = 
                   {t.undoSkip}
                 </button>
               ) : row.status === "notInBank" ? (
-                <button type="button" className="quiet" onClick={() => markPaidElsewhere(row.manual)}>
-                  {row.entry.type === "income" ? t.billReceivedElsewhere : t.billPaidElsewhere}
-                </button>
+                <>
+                  <button type="button" className="primary small" onClick={() => markPaidNow(row.manual)}>
+                    {row.entry.type === "income" ? t.receivedNow : t.paidNow}
+                  </button>
+                  <button type="button" className="quiet" onClick={() => markPaidElsewhere(row.manual)}>
+                    {row.entry.type === "income" ? t.billReceivedElsewhere : t.billPaidElsewhere}
+                  </button>
+                </>
               ) : row.status !== "paid" ? (
                 <>
                   <button type="button" className="primary small" onClick={() => markPaid([row])}>

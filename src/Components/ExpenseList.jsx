@@ -161,6 +161,18 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank, initialMonth }) {
     });
   };
 
+  // Paid late, just now – wait for the bank to show it
+  const markPaidNow = (id) => {
+    if (!homeId) return;
+    setError("");
+    updateDoc(doc(db, "homes", homeId, "expenses", id), { paidOn: new Date().toLocaleDateString("sv-SE") }).catch(
+      (err) => {
+        console.error("Update failed:", err);
+        setError(t.updateError);
+      }
+    );
+  };
+
   // The entry is right – it went from another account or in cash
   const markPaidElsewhere = (id) => {
     if (!homeId) return;
@@ -320,9 +332,16 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank, initialMonth }) {
                     {missing.has(exp.id) ? (
                       <span className="tx-flag">
                         <span className="tx-flag-label">! {t.billNotInBank}</span>
+                        <button type="button" className="link-button" onClick={() => markPaidNow(exp.id)}>
+                          {exp.type === "income" ? t.receivedNow : t.paidNow}
+                        </button>
                         <button type="button" className="link-button" onClick={() => markPaidElsewhere(exp.id)}>
                           {exp.type === "income" ? t.billReceivedElsewhere : t.billPaidElsewhere}
                         </button>
+                      </span>
+                    ) : !exp.importId && exp.paidOn && !exp.paidElsewhere ? (
+                      <span className="tx-flag">
+                        <span className="tx-flag-wait">◷ {t.paidWaiting.replace("{date}", shortDate(exp.paidOn))}</span>
                       </span>
                     ) : null}
                   </td>

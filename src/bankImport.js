@@ -362,13 +362,47 @@ export function markDuplicates(rows, items) {
     row.duplicateOf = match.item;
   };
 
+  const pass = (days, test) =>
+    result.filter((row) => !row.duplicate).forEach((row) => claim(row, days, (candidate) => test(candidate, row)));
+
   const exact = (candidate, row) => Math.abs(candidate.item.amount - row.amount) < 0.005;
   const sameName = (candidate, row) => {
     const word = firstWord(row.description);
     return word !== "" && candidate.word === word;
   };
-  const pass = (days, test) =>
-    result.filter((row) => !row.duplicate).forEach((row) => claim(row, days, (candidate) => test(candidate, row)));
+  // 0. A bill you marked "paid now" (paidOn): the bank booking from a couple of days before up to
+  //    6 days after that day (or after its own date), almost the same amount (±2 %), any name –
+  //    a late payment of "MG leasing 4 400" shows up as "Santander Consumer Bank 4 394".
+  //    Of several fitting bookings: the same name first, then the same category, then a bill payment
+  //    (bankgiro, autogiro, Swish) rather than a card purchase, then the closest day.
+  manual
+    .filter((candidate) => candidate.item.paidOn)
+    .forEach((candidate) => {
+      const paidDay = dayNumber(candidate.item.paidOn);
+      const score = (row) =>
+        (sameName(candidate, row) ? 8 : 0) +
+        (candidate.item.category === row.category ? 4 : 0) +
+        // bills are paid by bankgiro, autogiro or Swish – rarely with the card in a shop
+        (row.bankType && !/kort/i.test(row.bankType) ? 2 : 0) +
+        (exact(candidate, row) ? 1 : 0);
+      const row = result
+        .filter(
+          (row) =>
+            !row.duplicate &&
+            candidate.flow === row.direction &&
+            dayNumber(row.date) >= Math.min(candidate.day, paidDay) - 2 &&
+            dayNumber(row.date) <= Math.max(candidate.day, paidDay) + 6 &&
+            Math.abs(candidate.item.amount - row.amount) <= Math.max(candidate.item.amount, row.amount) * 0.02
+        )
+        .sort(
+          (a, b) =>
+            score(b) - score(a) || Math.abs(dayNumber(a.date) - paidDay) - Math.abs(dayNumber(b.date) - paidDay)
+        )[0];
+      if (!row) return;
+      candidate.used = true;
+      row.duplicate = "possible";
+      row.duplicateOf = candidate.item;
+    });
 
   // 1. Same name ("Kraftringen" = "53598793 Kraftringen Nät Ab") and exactly the same amount – up to 20 days apart
   pass(WINDOW_SAME_NAME_EXACT, (candidate, row) => sameName(candidate, row) && exact(candidate, row));
@@ -419,6 +453,12 @@ export function findDuplicatePairs(items) {
 
 const GRACE_DAYS = 2; // the bank needs a day or two to book a payment
 
+// The day the bank should show your payment: its date, or the day you marked it "paid now"
+// (a late payment) if that's later
+export function checkDay(item) {
+  return item.paidOn && item.paidOn > item.date ? item.paidOn : item.date;
+}
+
 /**
  * How far the bank data reaches: the newest imported transaction, or the day the statement was
  * exported (saved with the balance at import), if later. Null without any import.
@@ -444,7 +484,7 @@ export function notCheckedYet(items, balance = null, today = new Date()) {
       !item.importId &&
       !item.paidElsewhere &&
       item.type !== "income" &&
-      dayNumber(item.date) + GRACE_DAYS > dayNumber(reach) &&
+      dayNumber(checkDay(item)) + GRACE_DAYS > dayNumber(reach) &&
       dayNumber(item.date) <= todayDay
   );
 }
@@ -479,7 +519,7 @@ export function notInBank(items, balance = null) {
           !item.paidElsewhere &&
           !matched.has(item.id) &&
           item.date >= from &&
-          dayNumber(item.date) + GRACE_DAYS <= to
+          dayNumber(checkDay(item)) + GRACE_DAYS <= to
       )
       .map((item) => item.id)
   );
