@@ -5,7 +5,7 @@ import { useI18n } from "../i18n";
 import { useExpenses } from "../useExpenses";
 import { CATEGORY_KEYS } from "../categories";
 import { spentByCategory, sumByType } from "../totals";
-import { amountForInput, formatMoney, parseAmount } from "../format";
+import { LOCALES, amountForInput, formatMoney, parseAmount } from "../format";
 import BudgetBars from "./BudgetBars";
 import TypeOptions from "./TypeOptions";
 import { amountClass, signOf, typeLabel } from "../txType";
@@ -95,11 +95,11 @@ function EditRow({ exp, onCancel, onSave }) {
   );
 }
 
-function ExpenseList({ homeId, budgets = {}, onCheckBank }) {
+function ExpenseList({ homeId, budgets = {}, onCheckBank, initialMonth }) {
   const { lang, t } = useI18n();
   const { items } = useExpenses(homeId);
   const { recurring } = useRecurring(homeId);
-  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [selectedMonth, setSelectedMonth] = useState(initialMonth || currentMonth);
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -121,7 +121,10 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank }) {
   const money = (value) => formatMoney(value, lang, { currency: true });
   // Your own entries the bank statement doesn't show (not paid yet?)
   const missing = notInBank(items);
-  const missingThisMonth = currentExpenses.filter((item) => missing.has(item.id));
+  // All of them (the statement only covers recent weeks), newest first – click one to open its month
+  const missingAll = items.filter((item) => missing.has(item.id));
+  const shortDate = (iso) =>
+    new Date(`${iso}T12:00:00`).toLocaleDateString(LOCALES[lang], { day: "numeric", month: "short" });
 
   // Search and filter – only affect the list; the tiles and budgets show the whole month
   const filtering = query.trim() !== "" || filterCategory !== "all" || allMonths;
@@ -181,13 +184,21 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank }) {
 
       <BillsCard homeId={homeId} monthKey={selectedMonth} recurring={recurring} items={items} onCheckBank={onCheckBank} />
 
-      {missingThisMonth.length > 0 ? (
+      {missingAll.length > 0 ? (
         <div className="not-in-bank" role="status">
-          <strong>
-            ! {t.notInBankBanner
-              .replace("{n}", missingThisMonth.length)
-              .replace("{names}", missingThisMonth.map((item) => item.description).join(", "))}
-          </strong>
+          <strong>! {t.notInBankBanner}</strong>
+          <div className="not-in-bank-list">
+            {missingAll.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={item.monthKey === selectedMonth ? "active" : ""}
+                onClick={() => setSelectedMonth(item.monthKey)}
+              >
+                {item.description} · {shortDate(item.date)} · {money(item.amount)}
+              </button>
+            ))}
+          </div>
           <span>{t.notInBankBannerHint}</span>
         </div>
       ) : null}

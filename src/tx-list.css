@@ -308,8 +308,32 @@
   box-shadow: inset 3px 0 0 #f59e0b;
 }
 
-.not-in-bank span {
+.not-in-bank > span {
   font-size: 0.88rem;
+}
+
+.not-in-bank-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.not-in-bank-list button {
+  min-height: 0;
+  padding: 4px 10px;
+  border: 1px solid #f59e0b;
+  border-radius: 999px;
+  background: #fffbeb;
+  color: #78350f;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.not-in-bank-list button.active {
+  background: #f59e0b;
+  color: #fff;
 }
 
 .tx-list tr.tx-missing {

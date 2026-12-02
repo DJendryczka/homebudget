@@ -20,7 +20,8 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
   transaction; bills can be skipped for a month.
 - **Not in the bank:** after a bank import, every transaction you added yourself that the statement
   should show but doesn't is flagged in the Month list (with a banner) – not paid yet, or mark it
-  "paid from another account" (cash, another account). Översikt warns about
+  "paid from another account" (cash, another account). The Översikt alert includes them too
+  (this month and last month) and opens the right month. Översikt warns about
   unpaid bills this month and last month
 - **Duplicate finder** (Month): payments that are in the app twice – from the bank import and
   entered by you – with "Delete mine" (keeps the bank's), "Not a duplicate", or delete all at once

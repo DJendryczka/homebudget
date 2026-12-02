@@ -2,6 +2,7 @@ import { useI18n } from "../i18n";
 import { LOCALES, formatMoney, monthRange } from "../format";
 import { usePlanData } from "../usePlanData";
 import { billStatuses } from "../billsMath";
+import { notInBank } from "../bankImport";
 import "../plan.css";
 
 // Översikt: two key planning numbers and a way into the Planera tab.
@@ -9,12 +10,25 @@ function PlanSummary({ homeId, items, budgets, onOpenPlan, onOpenMonth }) {
   const { lang, t } = useI18n();
   const { today, plan, forecast, sinking, recurring } = usePlanData(homeId, items, budgets);
 
-  // Bills not paid – this month and last month (bills at the end of the month)
+  // Not paid – this month and last month (bills at the end of the month): recurring bills the bank
+  // doesn't show, and every payment you added yourself that the bank statement doesn't show
   const monthKeyOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
   const lastMonth = monthKeyOf(new Date(today.getFullYear(), today.getMonth() - 1, 1));
-  const unpaid = [lastMonth, monthKeyOf(today)].flatMap((key) =>
+  const months = [lastMonth, monthKeyOf(today)];
+  const billRows = months.flatMap((key) =>
     billStatuses(recurring, items, key, today).rows.filter((row) => row.status === "unpaid" || row.status === "notInBank")
   );
+  const counted = new Set(billRows.filter((row) => row.manual).map((row) => row.manual.id));
+  const missing = notInBank(items);
+  const unpaid = [
+    ...billRows.map((row) => ({ name: row.entry.description, monthKey: row.due.slice(0, 7) })),
+    ...items
+      .filter(
+        (item) =>
+          missing.has(item.id) && !counted.has(item.id) && item.type !== "income" && months.includes(item.monthKey)
+      )
+      .map((item) => ({ name: item.description, monthKey: item.monthKey })),
+  ];
   const kr = (value) => formatMoney(value, lang, { decimals: 0, currency: true });
   const monthName = today.toLocaleString(LOCALES[lang], { month: "long" });
   const left = forecast.left - sinking.totalMonthly;
@@ -22,11 +36,11 @@ function PlanSummary({ homeId, items, budgets, onOpenPlan, onOpenMonth }) {
   return (
     <div className="dash-card plan-summary">
       {unpaid.length > 0 ? (
-        <button type="button" className="unpaid-alert" onClick={onOpenMonth}>
+        <button type="button" className="unpaid-alert" onClick={() => onOpenMonth(unpaid[0].monthKey)}>
           ⚠{" "}
           {t.unpaidAlert
             .replace("{n}", unpaid.length)
-            .replace("{names}", unpaid.map((row) => row.entry.description).join(", "))}{" "}
+            .replace("{names}", unpaid.map((row) => row.name).join(", "))}{" "}
           →
         </button>
       ) : null}

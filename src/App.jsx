@@ -31,6 +31,8 @@ function App() {
   // The bank import can be opened from the bills card ("Check against the bank").
   // (All hooks must sit here, before the early returns below.)
   const [importOpen, setImportOpen] = useState(false);
+  // Month to show when the Month tab is opened from an alert (e.g. last month's unpaid bill)
+  const [openMonth, setOpenMonth] = useState(null);
   const { t } = useI18n();
   const admin = isSuperAdmin(user);
   const online = useOnline();
@@ -156,14 +158,17 @@ function App() {
             homeName={home.name}
             budgets={home.budgets || {}}
             onOpenPlan={() => changeTab("plan")}
-            onOpenMonth={() => changeTab("month")}
+            onOpenMonth={(monthKey) => {
+              setOpenMonth(monthKey || null);
+              changeTab("month");
+            }}
           />
         ) : null}
         {tab === "month" ? (
           <>
             <AddExpense homeId={home.id} />
             <BankImport homeId={home.id} open={importOpen} onOpenChange={setImportOpen} />
-            <ExpenseList homeId={home.id} budgets={home.budgets || {}} onCheckBank={checkBank} />
+            <ExpenseList homeId={home.id} budgets={home.budgets || {}} onCheckBank={checkBank} initialMonth={openMonth} />
           </>
         ) : null}
         {tab === "plan" ? <PlanPage homeId={home.id} budgets={home.budgets || {}} /> : null}
