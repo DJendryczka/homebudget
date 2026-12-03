@@ -4,7 +4,7 @@ import { useI18n } from "../i18n";
 import { LOCALES, formatMoney } from "../format";
 import { averageByCategory, previousMonths } from "../history";
 import { billStatuses } from "../billsMath";
-import { notInBank, withBankNames } from "../bankImport";
+import { findDuplicatePairs, notInBank, withBankNames } from "../bankImport";
 import { flowOf, signOf } from "../txType";
 import "../report.css";
 
@@ -64,6 +64,12 @@ function MonthReport({ items, monthKey, budgets = {}, recurring = [], home = nul
   const missing = notInBank(withBankNames(items, recurring), home?.balance || null);
   const unconfirmed = monthItems.filter((item) => missing.has(item.id));
   const biggest = [...expenses].sort((a, b) => b.amount - a.amount).slice(0, 10);
+  // Payments counted twice (your entry + the bank's) – the totals above include both
+  const doubles = findDuplicatePairs(withBankNames(items, recurring)).filter(
+    ({ bank, manual }) => bank.monthKey === monthKey || manual.monthKey === monthKey
+  );
+  const doubleIds = new Set(doubles.map(({ manual }) => manual.id));
+  const doubleSum = doubles.reduce((total, { manual }) => total + (manual.monthKey === monthKey ? manual.amount : 0), 0);
 
   const billLabel = (row) => {
     const income = row.entry.type === "income";
@@ -121,6 +127,13 @@ function MonthReport({ items, monthKey, budgets = {}, recurring = [], home = nul
           </div>
         ) : null}
       </section>
+
+      {doubles.length > 0 ? (
+        <p className="report-warning report-doubles">
+          ! {t.reportDoubles.replace("{amount}", money(doubleSum))}{" "}
+          {doubles.map(({ bank, manual }) => `${manual.description} = ${bank.description} (${money(bank.amount)})`).join(", ")}
+        </p>
+      ) : null}
 
       {unconfirmed.length > 0 ? (
         <p className="report-warning">
@@ -197,9 +210,12 @@ function MonthReport({ items, monthKey, budgets = {}, recurring = [], home = nul
             <table>
               <tbody>
                 {biggest.map((item) => (
-                  <tr key={item.id}>
+                  <tr key={item.id} className={doubleIds.has(item.id) ? "double" : ""}>
                     <td className="nowrap">{day(item.date)}</td>
-                    <td>{item.description}</td>
+                    <td>
+                      {item.description}
+                      {doubleIds.has(item.id) ? ` (${t.reportDoubleMark})` : ""}
+                    </td>
                     <td className="num">{money(item.amount)}</td>
                   </tr>
                 ))}
@@ -258,6 +274,7 @@ function MonthReport({ items, monthKey, budgets = {}, recurring = [], home = nul
                 <td>
                   {item.description}
                   {missing.has(item.id) ? " !" : ""}
+                  {doubleIds.has(item.id) ? ` (${t.reportDoubleMark})` : ""}
                 </td>
                 <td>{category(item.category)}</td>
                 <td className="num">

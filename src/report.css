@@ -154,6 +154,16 @@
     white-space: nowrap;
   }
 
+  .report-warning.report-doubles {
+    border-left-color: #b91c1c;
+    background: #fee2e2;
+  }
+
+  .print-report tr.double td {
+    color: #b91c1c;
+    text-decoration: line-through;
+  }
+
   .print-report tr.bill-unpaid td,
   .print-report tr.bill-notInBank td {
     color: #b45309;
