@@ -276,7 +276,8 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
   if (!open) {
     return (
       <button type="button" className="import-open" id="bank-import" onClick={() => setOpen(true)}>
-        <span aria-hidden="true">⇪</span> {t.importOpen}
+        <span aria-hidden="true">⇪</span> <span className="label-long">{t.importOpen}</span>
+        <span className="label-short">{t.importOpenShort}</span>
       </button>
     );
   }

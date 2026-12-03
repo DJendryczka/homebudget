@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useOnline } from "./useOnline";
 import Auth from "./Components/Auth";
 import ExpenseList from "./Components/ExpenseList";
+import { PRINT_REPORT_EVENT } from "./Components/MonthReport";
 import AddExpense from "./Components/AddExpense";
 import BankImport from "./Components/BankImport";
 import BottomNav from "./Components/BottomNav";
@@ -176,7 +177,20 @@ function App() {
         {tab === "month" ? (
           <>
             <AddExpense homeId={home.id} />
-            <BankImport homeId={home.id} open={importOpen} onOpenChange={setImportOpen} />
+            {/* Month tools: bank import and the printable report side by side */}
+            <div className={`month-tools${importOpen ? " import-is-open" : ""}`}>
+              <BankImport homeId={home.id} open={importOpen} onOpenChange={setImportOpen} />
+              {importOpen ? null : (
+                <button
+                  type="button"
+                  className="import-open print-open"
+                  onClick={() => window.dispatchEvent(new Event(PRINT_REPORT_EVENT))}
+                >
+                  <span aria-hidden="true">⎙</span> <span className="label-long">{t.printReport}</span>
+                  <span className="label-short">{t.printReportShort}</span>
+                </button>
+              )}
+            </div>
             <ExpenseList homeId={home.id} budgets={home.budgets || {}} onCheckBank={checkBank} initialMonth={openMonth} />
           </>
         ) : null}

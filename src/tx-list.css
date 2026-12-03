@@ -381,12 +381,3 @@
   color: #57534e;
   font-weight: 600;
 }
-
-/* Month picker + "Print report" */
-.month-row .month {
-  margin: 0;
-}
-
-.print-button {
-  white-space: nowrap;
-}

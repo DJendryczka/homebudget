@@ -16,6 +16,40 @@
   background: rgba(42, 33, 24, 0.04);
 }
 
+/* Bank import + printable report side by side (the open import takes the whole row) */
+.month-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.month-tools.import-is-open {
+  display: block;
+}
+
+.import-open .label-short {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .month-tools {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .month-tools .import-open {
+    padding: 12px 8px;
+  }
+
+  .month-tools .import-open .label-long {
+    display: none;
+  }
+
+  .month-tools .import-open .label-short {
+    display: inline;
+  }
+}
+
 .import {
   margin-top: 12px;
   padding: 18px;

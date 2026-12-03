@@ -7,6 +7,9 @@ import { findDuplicatePairs, notInBank, withBankNames } from "../bankImport";
 import { flowOf } from "../txType";
 import "../report.css";
 
+// Fired by the "Print report" button; the month list prints the month it shows
+export const PRINT_REPORT_EVENT = "homebudget:print-report";
+
 // Printable one-page report of a month: summary, warnings (counted twice, not in the bank) and
 // expenses per category with budget and the average of the months before.
 // Rendered outside the app (portal) only while printing; the browser's print dialog can also
