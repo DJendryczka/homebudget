@@ -87,6 +87,18 @@ function BillsCard({ homeId, monthKey, recurring, items, onCheckBank, balance = 
     });
   };
 
+  // A late bank payment (e.g. 3 December for the November bill) – count it in the bill's month
+  const moveToBillMonth = (row) => {
+    setError("");
+    updateDoc(doc(db, "homes", homeId, "expenses", row.match.id), {
+      date: row.due,
+      bankDate: row.match.bankDate || row.match.date,
+    }).catch((err) => {
+      console.error("Could not move transaction:", err);
+      setError(t.addError);
+    });
+  };
+
   // Paid late, just now – wait for the bank to show it
   const markPaidNow = (item) => {
     setError("");
@@ -104,6 +116,9 @@ function BillsCard({ homeId, monthKey, recurring, items, onCheckBank, balance = 
 
   const source = (row) => {
     const income = row.entry.type === "income";
+    if (row.bank && row.late) return `${t.billFromBank} · ${t.billLate}`;
+    if (row.bank && row.bank.bankDate && row.bank.bankDate > row.bank.date)
+      return `${t.billFromBank} ${shortDate(row.bank.bankDate)} · ${t.billLate}`;
     if (row.bank) return t.billFromBank;
     if (row.manual.paidElsewhere) return (income ? t.billReceivedElsewhere : t.billPaidElsewhere).toLowerCase();
     if (row.status === "paid" && row.manual.paidOn && coverage)
@@ -200,6 +215,10 @@ function BillsCard({ homeId, monthKey, recurring, items, onCheckBank, balance = 
               {row.status === "skipped" ? (
                 <button type="button" className="quiet" onClick={() => setSkipped(row.entry, false)}>
                   {t.undoSkip}
+                </button>
+              ) : row.status === "paid" && row.late && row.bank ? (
+                <button type="button" className="quiet" onClick={() => moveToBillMonth(row)}>
+                  {t.countIn.replace("{month}", monthName)}
                 </button>
               ) : row.status === "notInBank" ? (
                 <>

@@ -30,6 +30,11 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
   bank (◷) instead of being flagged. The next import matches the bank booking around that day –
   any name, almost the same amount, preferring the same name, the same category and bill payments
   over card purchases – and the payment keeps its own month (the bank's day is saved as `bankDate`).
+- **Late payments without your own entry:** a bill's bank payment may come up to two weeks into the
+  next month (never so late that it could be next month's payment). The bills card then shows it as
+  paid *late* with "Count in November"; the import recognises such rows ("Late payment for X in
+  November") and counts them in the bill's month by default (the bank's day is kept as `bankDate`).
+  When a bank payment is merged into your entry from another month, the entry keeps its month.
 - **Bank names for bills:** a recurring bill can carry the names the bank uses for it (`bankNames`,
   e.g. "santander" for "MG leasing"). They are learned when an import merges a bank payment into a
   bill's transaction, and can be typed in Settings. With a bank name the bill is matched by name,

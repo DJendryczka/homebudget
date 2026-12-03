@@ -15,6 +15,7 @@ import {
   withBankNames,
 } from "../bankImport";
 import { useRecurring } from "../useRecurring";
+import { latePayments } from "../billsMath";
 import { amountClass, signOf } from "../txType";
 import "../bank-import.css";
 
@@ -105,7 +106,13 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
         type: suggestType(row, typeRules),
         category: suggestCategory(row, rules),
       }));
-      const next = markDuplicates(suggested, withBankNames(items, recurring)).map((row) => ({
+      const marked = markDuplicates(suggested, withBankNames(items, recurring));
+      // A payment early this month for last month's bill the bank never showed – counted in the
+      // bill's month by default ("Count in November")
+      const late = latePayments(recurring, items, marked);
+      const next = marked.map((row) => ({
+        lateFor: late[row.importId] || null,
+        lateMode: late[row.importId] ? "bill" : "bank",
         ...row,
         // A possible duplicate is by default merged into the existing transaction
         // (it gets the bank's exact amount and date) instead of being added twice
@@ -202,12 +209,15 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
             });
             return;
           }
+          const moveToBill = row.lateFor && row.lateMode === "bill";
           batch.set(doc(collection(db, "homes", homeId, "expenses")), {
             description: row.description.slice(0, 200),
             amount: row.amount,
             category: row.category,
             type: row.type,
-            date: row.date,
+            // A late payment counts in its bill's month; the bank's day is kept as bankDate
+            date: moveToBill ? row.lateFor.due : row.date,
+            ...(moveToBill ? { bankDate: row.date } : {}),
             ...(row.type === "transfer" ? { direction: row.direction } : {}),
             createdAt: new Date(),
             createdBy: auth.currentUser.uid,
@@ -387,6 +397,23 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
                     </option>
                   ))}
                 </select>
+                {row.lateFor && row.duplicate !== "existing" ? (
+                  <div className="import-dup import-late">
+                    <span>
+                      {t.lateFor
+                        .replace("{name}", row.lateFor.entry.description)
+                        .replace("{month}", monthLabel(row.lateFor.monthKey))}
+                    </span>
+                    <select
+                      value={row.lateMode}
+                      aria-label={t.lateFor}
+                      onChange={(event) => update(row.importId, { lateMode: event.target.value })}
+                    >
+                      <option value="bill">{t.countIn.replace("{month}", monthLabel(row.lateFor.monthKey))}</option>
+                      <option value="bank">{t.countIn.replace("{month}", monthLabel(row.date.slice(0, 7)))}</option>
+                    </select>
+                  </div>
+                ) : null}
                 {row.duplicate === "possible" && row.duplicateOf ? (
                     <div className="import-dup">
                       <span>

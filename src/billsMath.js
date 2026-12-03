@@ -15,6 +15,9 @@ const DAY = 24 * 60 * 60 * 1000;
 const EARLY_DAYS = 10; // a bill paid up to 10 days before the due date still counts (e.g. the 1st paid on the 25th)
 const EARLY_DAYS_SAME_NAME = 20; // with the same name (e.g. entered by hand when the invoice came)
 const GRACE_DAYS = 2; // the bank needs a day or two to book a payment
+// A bill paid late: the bank payment may come in the first two weeks of the next month (but not so
+// late that it would be next month's payment, i.e. before next month's bill could be paid early)
+const LATE_DAYS = 14;
 
 function dayNumber(iso) {
   const [y, m, d] = iso.split("-").map(Number);
@@ -28,6 +31,12 @@ function isoToday(today) {
 function previousMonthKey(monthKey) {
   const [year, month] = monthKey.split("-").map(Number);
   const date = new Date(year, month - 2, 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function nextMonthKey(monthKey) {
+  const [year, month] = monthKey.split("-").map(Number);
+  const date = new Date(year, month, 1);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
@@ -75,10 +84,15 @@ function matchMonth(recurring, items, monthKey, used) {
 
   // From 10 days before the due date (20 with the same name) until the end of the month;
   // the closest date wins, then the closest amount
-  const closest = (entry, due, candidates, sameNameOnly) => {
+  const closest = (entry, due, candidates, sameNameOnly, allowLate = false) => {
     const words = [firstWord(entry.description), ...(entry.bankNames || [])].filter(Boolean);
     const named = (item) => words.includes(firstWord(item.description));
-    const to = dayNumber(monthEnd);
+    // Bank payments may also come late, early next month
+    const lateTo = Math.min(
+      dayNumber(monthEnd) + LATE_DAYS,
+      dayNumber(dateInMonth(nextMonthKey(monthKey), entry.day)) - EARLY_DAYS - 1
+    );
+    const to = allowLate ? Math.max(dayNumber(monthEnd), lateTo) : dayNumber(monthEnd);
     return candidates
       .filter((item) => looksLike(item, entry))
       .filter((item) => !sameNameOnly || named(item))
@@ -109,7 +123,8 @@ function matchMonth(recurring, items, monthKey, used) {
         entry,
         result.due,
         items.filter((item) => item.importId && !used.has(item.id)),
-        sameNameOnly
+        sameNameOnly,
+        true
       );
       if (bank) {
         used.add(bank.id);
@@ -173,10 +188,32 @@ export function billStatuses(recurring, items, monthKey, today = new Date(), bal
       else if (due > todayIso) status = "upcoming";
       else if (covered(due)) status = "unpaid";
       else status = "unknown";
-      return { entry, due, status, match, bank, manual };
+      // Paid, but only after the month ended (e.g. the November bill paid on 3 December)
+      const late = Boolean(match) && match.date > lastDayOfMonth(monthKey);
+      return { entry, due, status, match, bank, manual, late };
     })
     .sort((a, b) => a.due.localeCompare(b.due) || b.entry.amount - a.entry.amount);
 
   const counts = rows.reduce((acc, row) => ({ ...acc, [row.status]: (acc[row.status] || 0) + 1 }), {});
   return { rows, coverage, counts };
+}
+
+/**
+ * New bank rows (not imported yet) that pay last month's bill late – e.g. a payment on 3 December
+ * for a November bill that the bank never showed in November. Returns importId -> { monthKey, due,
+ * entry }, so the import can count the payment in the bill's month.
+ */
+export function latePayments(recurring, items, rows, today = new Date()) {
+  const fresh = rows
+    .filter((row) => !row.duplicate)
+    .map((row) => ({ ...row, id: `new:${row.importId}`, monthKey: row.date.slice(0, 7) }));
+  const result = {};
+  [...new Set(fresh.map((row) => previousMonthKey(row.monthKey)))].forEach((monthKey) => {
+    billStatuses(recurring, [...items, ...fresh], monthKey, today).rows.forEach((row) => {
+      if (row.late && row.bank && row.bank.id.startsWith("new:")) {
+        result[row.bank.importId] = { monthKey, due: row.due, entry: row.entry };
+      }
+    });
+  });
+  return result;
 }
