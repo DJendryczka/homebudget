@@ -286,7 +286,7 @@ service cloud.firestore {
       match /recurring/{recurringId} {
         function validRecurring(data) {
           return data.keys().hasOnly(["description", "amount", "category", "type", "day",
-                                      "startMonth", "skippedMonths", "createdBy", "createdAt"])
+                                      "startMonth", "skippedMonths", "bankNames", "createdBy", "createdAt"])
             && data.description is string
             && data.description.size() > 0
             && data.description.size() <= 200
@@ -300,7 +300,9 @@ service cloud.firestore {
             && data.day <= 31
             && data.startMonth is string
             && data.startMonth.matches("^[0-9]{4}-[0-9]{2}$")
-            && (!("skippedMonths" in data) || (data.skippedMonths is list && data.skippedMonths.size() <= 120));
+            && (!("skippedMonths" in data) || (data.skippedMonths is list && data.skippedMonths.size() <= 120))
+            // Names the bank uses for this bill ("santander" for "MG leasing"), learned at import
+            && (!("bankNames" in data) || (data.bankNames is list && data.bankNames.size() <= 10));
         }
 
         allow read, delete: if isMember(homeId);

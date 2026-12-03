@@ -41,16 +41,17 @@ function amountClose(item, entry) {
 }
 
 // Same bill? Same type and
-//  - the same first word in the description ("Kraftringen" = "53598793 Kraftringen Nät Ab") and
-//    a similar amount (bills that vary, e.g. electricity), or
+//  - the same first word in the description ("Kraftringen" = "53598793 Kraftringen Nät Ab"), or a
+//    name the bank uses for this bill (learned at import: "santander" for "MG leasing"), and
+//    a similar amount (bills that vary, e.g. electricity, or a leasing that changes now and then), or
 //  - the same category and almost the same amount (±2 %) – two insurances of 149 and 159 kr
 //    from different companies are not the same bill, or
 //  - for a bank transaction from 1 000 kr: almost the same amount (±1 %) under any name
 //    (a mortgage you call "Mortgage" is booked as "Xyz Bolån", a little less every month).
 function looksLike(item, entry) {
   if (item.type !== entry.type) return false;
-  const word = firstWord(entry.description);
-  if (word !== "" && firstWord(item.description) === word && amountClose(item, entry)) return true;
+  const words = [firstWord(entry.description), ...(entry.bankNames || [])].filter(Boolean);
+  if (words.includes(firstWord(item.description)) && amountClose(item, entry)) return true;
   if (item.category === entry.category && Math.abs(item.amount - entry.amount) <= Math.max(item.amount, entry.amount) * 0.02)
     return true;
   // ±1 %: a mortgage shrinks a little every month (13 054 → 13 041 → 13 028)
@@ -75,13 +76,14 @@ function matchMonth(recurring, items, monthKey, used) {
   // From 10 days before the due date (20 with the same name) until the end of the month;
   // the closest date wins, then the closest amount
   const closest = (entry, due, candidates, sameNameOnly) => {
-    const word = firstWord(entry.description);
+    const words = [firstWord(entry.description), ...(entry.bankNames || [])].filter(Boolean);
+    const named = (item) => words.includes(firstWord(item.description));
     const to = dayNumber(monthEnd);
     return candidates
       .filter((item) => looksLike(item, entry))
-      .filter((item) => !sameNameOnly || (word !== "" && firstWord(item.description) === word))
+      .filter((item) => !sameNameOnly || named(item))
       .filter((item) => {
-        const early = word !== "" && firstWord(item.description) === word ? EARLY_DAYS_SAME_NAME : EARLY_DAYS;
+        const early = named(item) ? EARLY_DAYS_SAME_NAME : EARLY_DAYS;
         return dayNumber(item.date) >= dayNumber(due) - early && dayNumber(item.date) <= to;
       })
       .sort(

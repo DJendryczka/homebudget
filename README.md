@@ -29,7 +29,12 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
 - **Paid late:** "Paid now" on a flagged payment saves the day you paid (`paidOn`); it waits for the
   bank (◷) instead of being flagged. The next import matches the bank booking around that day –
   any name, almost the same amount, preferring the same name, the same category and bill payments
-  over card purchases – and the payment keeps its own month (the bank's day is saved as `bankDate`). Översikt warns about
+  over card purchases – and the payment keeps its own month (the bank's day is saved as `bankDate`).
+- **Bank names for bills:** a recurring bill can carry the names the bank uses for it (`bankNames`,
+  e.g. "santander" for "MG leasing"). They are learned when an import merges a bank payment into a
+  bill's transaction, and can be typed in Settings. With a bank name the bill is matched by name,
+  so its amount may change (±25 % from 1 000 kr) and the bank may take it up to 20 days after the due day.
+  Needs the updated `firestore.rules`. Översikt warns about
   unpaid bills this month and last month
 - **Duplicate finder** (Month): payments that are in the app twice – from the bank import and
   entered by you – with "Delete mine" (keeps the bank's), "Not a duplicate", or delete all at once

@@ -338,7 +338,14 @@ export function markDuplicates(rows, items) {
   const imported = new Set(items.filter((item) => item.importId).map((item) => item.importId));
   const manual = items
     .filter((item) => !item.importId)
-    .map((item) => ({ item, flow: flowOf(item), day: dayNumber(item.date), word: firstWord(item.description), used: false }));
+    .map((item) => ({
+      item,
+      flow: flowOf(item),
+      day: dayNumber(item.date),
+      // its own name, plus the names the bank uses for its bill ("santander" for "MG leasing")
+      words: new Set([firstWord(item.description), ...(item.bankNames || [])].filter(Boolean)),
+      used: false,
+    }));
 
   const result = rows.map((row) =>
     imported.has(row.importId) ? { ...row, duplicate: "existing", duplicateOf: null } : { ...row, duplicate: null, duplicateOf: null }
@@ -368,7 +375,7 @@ export function markDuplicates(rows, items) {
   const exact = (candidate, row) => Math.abs(candidate.item.amount - row.amount) < 0.005;
   const sameName = (candidate, row) => {
     const word = firstWord(row.description);
-    return word !== "" && candidate.word === word;
+    return word !== "" && candidate.words.has(word);
   };
   // 0. A bill you marked "paid now" (paidOn): the bank booking from a couple of days before up to
   //    6 days after that day (or after its own date), almost the same amount (±2 %), any name –
@@ -408,8 +415,16 @@ export function markDuplicates(rows, items) {
   pass(WINDOW_SAME_NAME_EXACT, (candidate, row) => sameName(candidate, row) && exact(candidate, row));
   // 2. Exactly the same amount, any name – up to 6 days apart
   pass(WINDOW_OTHER, (candidate, row) => exact(candidate, row));
-  // 3. Same name, similar amount (e.g. an electricity bill you estimated) – up to 10 days apart
-  pass(WINDOW_SAME_NAME, (candidate, row) => sameName(candidate, row) && similarAmount(candidate.item.amount, row.amount));
+  // 3. Same name (or the bill's learned bank name), similar amount (an electricity bill you
+  //    estimated, a leasing that changed) – up to 10 days apart, 20 from 1 000 kr
+  //    (a bill due on the 17th that the bank takes on the 30th)
+  pass(
+    WINDOW_SAME_NAME_EXACT,
+    (candidate, row) =>
+      sameName(candidate, row) &&
+      similarAmount(candidate.item.amount, row.amount) &&
+      (row.amount >= BIG_AMOUNT || Math.abs(dayNumber(row.date) - candidate.day) <= WINDOW_SAME_NAME)
+  );
   // 4. Same category, almost the same amount (±2 %, the names differ so the amount must say it) –
   //    up to 6 days apart. Keeps two different suppliers in one category apart
   //    (e.g. two insurances of 149 and 159 kr, or two electricity bills of 1 800 and 2 000 kr).
@@ -458,6 +473,18 @@ export function findDuplicatePairs(items) {
 }
 
 const GRACE_DAYS = 2; // the bank needs a day or two to book a payment
+
+/**
+ * Gives your transactions that came from a bill (recurringId) the names the bank uses for
+ * that bill, so "MG leasing" is recognised as "Santander Consumer Bank" even when the amount changes.
+ */
+export function withBankNames(items, recurring = []) {
+  const names = {};
+  recurring.forEach((entry) => {
+    if (entry.bankNames && entry.bankNames.length > 0) names[entry.id] = entry.bankNames;
+  });
+  return items.map((item) => (item.recurringId && names[item.recurringId] ? { ...item, bankNames: names[item.recurringId] } : item));
+}
 
 // The day the bank should show your payment: its date, or the day you marked it "paid now"
 // (a late payment) if that's later

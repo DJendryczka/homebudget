@@ -2,7 +2,7 @@ import { useI18n } from "../i18n";
 import { LOCALES, formatMoney, monthRange } from "../format";
 import { usePlanData } from "../usePlanData";
 import { billStatuses } from "../billsMath";
-import { bankReach, notCheckedYet, notInBank } from "../bankImport";
+import { bankReach, notCheckedYet, notInBank, withBankNames } from "../bankImport";
 import "../plan.css";
 
 // Översikt: two key planning numbers and a way into the Planera tab.
@@ -20,7 +20,7 @@ function PlanSummary({ homeId, items, budgets, onOpenPlan, onOpenMonth, onCheckB
     billStatuses(recurring, items, key, today, balance).rows.filter((row) => row.status === "unpaid" || row.status === "notInBank")
   );
   const counted = new Set(billRows.filter((row) => row.manual).map((row) => row.manual.id));
-  const missing = notInBank(items, balance);
+  const missing = notInBank(withBankNames(items, recurring), balance);
   // Payments you added after the last statement – only a newer bank file can check them
   const unchecked = notCheckedYet(items, balance, today);
   const reach = bankReach(items, balance);

@@ -58,6 +58,11 @@
   margin-top: 8px;
 }
 
+/* Second row: the bill's name in the bank, then the buttons */
+.recurring-form .recurring-bank-names {
+  grid-column: 1 / 6;
+}
+
 .recurring-form input,
 .recurring-form select {
   width: 100%;
@@ -180,6 +185,7 @@
       "desc desc"
       "amount day"
       "cat type"
+      "bank bank"
       "btn btn";
   }
 
@@ -188,7 +194,8 @@
   .recurring-form > :nth-child(3) { grid-area: cat; }
   .recurring-form > :nth-child(4) { grid-area: type; }
   .recurring-form > :nth-child(5) { grid-area: day; }
-  .recurring-form > :nth-child(6) { grid-area: btn; }
+  .recurring-form > :nth-child(6) { grid-area: bank; }
+  .recurring-form > :nth-child(7) { grid-area: btn; }
 
   .recurring-form input,
   .recurring-form select,

@@ -11,7 +11,7 @@ import TypeOptions from "./TypeOptions";
 import { amountClass, signOf, typeLabel } from "../txType";
 import BillsCard from "./BillsCard";
 import DuplicateFinder from "./DuplicateFinder";
-import { notInBank } from "../bankImport";
+import { notInBank, withBankNames } from "../bankImport";
 import { useHomeDoc } from "../useHomeDoc";
 import { useRecurring } from "../useRecurring";
 import "./../edit-row.css";
@@ -123,7 +123,7 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank, initialMonth }) {
   const totalTransfers = sumByType(currentExpenses, "transfer");
   const money = (value) => formatMoney(value, lang, { currency: true });
   // Your own entries the bank statement doesn't show (not paid yet?)
-  const missing = notInBank(items, home?.balance);
+  const missing = notInBank(withBankNames(items, recurring), home?.balance);
   // All of them (the statement only covers recent weeks), newest first – click one to open its month
   const missingAll = items.filter((item) => missing.has(item.id));
   const shortDate = (iso) =>
@@ -195,7 +195,7 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank, initialMonth }) {
 
   return (
     <section className="panel">
-      <DuplicateFinder homeId={homeId} items={items} />
+      <DuplicateFinder homeId={homeId} items={withBankNames(items, recurring)} />
 
       <BillsCard
         homeId={homeId}

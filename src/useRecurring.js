@@ -23,6 +23,7 @@ export function useRecurring(homeId) {
             day: Number(data.day) || 1,
             startMonth: data.startMonth || "0000-00",
             skippedMonths: Array.isArray(data.skippedMonths) ? data.skippedMonths : [],
+            bankNames: Array.isArray(data.bankNames) ? data.bankNames : [],
           };
         });
         next.sort((a, b) => a.day - b.day || a.description.localeCompare(b.description));

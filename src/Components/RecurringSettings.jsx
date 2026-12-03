@@ -5,6 +5,7 @@ import { useI18n } from "../i18n";
 import { CATEGORY_KEYS } from "../categories";
 import { useRecurring } from "../useRecurring";
 import { amountForInput, formatMoney, parseAmount } from "../format";
+import { firstWord } from "../bankImport";
 import TypeOptions from "./TypeOptions";
 import { amountClass, signOf } from "../txType";
 import "../recurring.css";
@@ -14,7 +15,7 @@ function currentMonth() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
-const EMPTY = { description: "", amount: "", category: "Housing", type: "expense", day: "1" };
+const EMPTY = { description: "", amount: "", category: "Housing", type: "expense", day: "1", bankNames: "" };
 
 // Settings: list of recurring transactions + form to add / edit one.
 function RecurringSettings({ homeId }) {
@@ -46,6 +47,7 @@ function RecurringSettings({ homeId }) {
       category: entry.category,
       type: entry.type,
       day: String(entry.day),
+      bankNames: (entry.bankNames || []).map((name) => name[0].toUpperCase() + name.slice(1)).join(", "),
     });
     // On a phone the form is below the list – scroll to it
     requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
@@ -68,6 +70,18 @@ function RecurringSettings({ homeId }) {
       type: form.type,
       day: Number(form.day),
     };
+    // "Santander, Payex" -> ["santander", "payex"] – how the bank names this bill
+    // (left out when empty, so bills without bank names are saved exactly as before)
+    const bankNames = [
+      ...new Set(
+        form.bankNames
+          .split(",")
+          .map((name) => firstWord(name))
+          .filter(Boolean)
+      ),
+    ].slice(0, 10);
+    const hadNames = editingId && (recurring.find((entry) => entry.id === editingId)?.bankNames || []).length > 0;
+    if (bankNames.length > 0 || hadNames) data.bankNames = bankNames;
 
     setSaving(true);
     try {
@@ -116,6 +130,9 @@ function RecurringSettings({ homeId }) {
                 <strong>{entry.description}</strong>
                 <span>
                   {t.categories[entry.category] || entry.category} · {t.dayLabel} {entry.day}
+                  {entry.bankNames && entry.bankNames.length > 0
+                    ? ` · ${t.inBankAs} ${entry.bankNames.map((name) => name[0].toUpperCase() + name.slice(1)).join(", ")}`
+                    : ""}
                 </span>
               </div>
               <span className={`recurring-amount ${amountClass(entry)}`}>
@@ -167,6 +184,13 @@ function RecurringSettings({ homeId }) {
             ))}
           </select>
         </label>
+        <input
+          className="recurring-bank-names"
+          value={form.bankNames}
+          onChange={set("bankNames")}
+          placeholder={t.bankNamesPlaceholder}
+          title={t.bankNamesHint}
+        />
         <div className="recurring-buttons">
           <button type="submit" className="primary" disabled={saving}>
             {editingId ? t.save : t.add}

@@ -1,11 +1,20 @@
 import { useMemo, useRef, useState } from "react";
-import { collection, doc, getDoc, setDoc, writeBatch } from "firebase/firestore";
+import { arrayUnion, collection, doc, getDoc, setDoc, writeBatch } from "firebase/firestore";
 import { auth, db } from "../firebase";
 import { useI18n } from "../i18n";
 import { useExpenses } from "../useExpenses";
 import { CATEGORY_KEYS } from "../categories";
 import { LOCALES, formatMoney } from "../format";
-import { decodeFile, markDuplicates, parseBankCsv, suggestCategory, suggestType } from "../bankImport";
+import {
+  decodeFile,
+  firstWord,
+  markDuplicates,
+  parseBankCsv,
+  suggestCategory,
+  suggestType,
+  withBankNames,
+} from "../bankImport";
+import { useRecurring } from "../useRecurring";
 import { amountClass, signOf } from "../txType";
 import "../bank-import.css";
 
@@ -21,6 +30,7 @@ function fill(text, n) {
 function BankImport({ homeId, open: openProp, onOpenChange }) {
   const { lang, t } = useI18n();
   const { items } = useExpenses(homeId);
+  const { recurring } = useRecurring(homeId);
   const fileRef = useRef(null);
   // Can be opened from outside (the "Check against the bank" button in the bills card)
   const [openState, setOpenState] = useState(false);
@@ -95,7 +105,7 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
         type: suggestType(row, typeRules),
         category: suggestCategory(row, rules),
       }));
-      const next = markDuplicates(suggested, items).map((row) => ({
+      const next = markDuplicates(suggested, withBankNames(items, recurring)).map((row) => ({
         ...row,
         // A possible duplicate is by default merged into the existing transaction
         // (it gets the bank's exact amount and date) instead of being added twice
@@ -159,6 +169,21 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
     setBusy(true);
     setNotice(null);
     try {
+      // Names the bank uses for your bills: "Santander Consumer Bank" merged into "MG leasing"
+      // teaches the bill that "santander" is its name in the bank – next time it's found by name,
+      // even when the amount has changed
+      const learnNames = {};
+      selected.forEach((row) => {
+        const entry =
+          row.mode === "merge" && row.duplicateOf?.recurringId
+            ? recurring.find((bill) => bill.id === row.duplicateOf.recurringId)
+            : null;
+        const word = firstWord(row.description);
+        if (!entry || word === "" || word === firstWord(entry.description)) return;
+        if ((entry.bankNames || []).includes(word) || (entry.bankNames || []).length >= 10) return;
+        learnNames[entry.id] = word;
+      });
+
       for (let start = 0; start < selected.length; start += BATCH_SIZE) {
         const batch = writeBatch(db);
         selected.slice(start, start + BATCH_SIZE).forEach((row) => {
@@ -189,6 +214,15 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
           });
         });
         await batch.commit();
+      }
+
+      const learnBatch = writeBatch(db);
+      Object.entries(learnNames).forEach(([id, word]) => {
+        learnBatch.update(doc(db, "homes", homeId, "recurring", id), { bankNames: arrayUnion(word) });
+      });
+      if (Object.keys(learnNames).length > 0) {
+        // Not worth failing the import over
+        await learnBatch.commit().catch((err) => console.error("Could not save bank names:", err));
       }
 
       // Remember categories you changed (shop -> category) for next time
