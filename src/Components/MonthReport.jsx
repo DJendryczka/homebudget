@@ -3,13 +3,12 @@ import { createPortal } from "react-dom";
 import { useI18n } from "../i18n";
 import { LOCALES, formatMoney } from "../format";
 import { averageByCategory, previousMonths } from "../history";
-import { billStatuses } from "../billsMath";
 import { findDuplicatePairs, notInBank, withBankNames } from "../bankImport";
-import { flowOf, signOf } from "../txType";
+import { flowOf } from "../txType";
 import "../report.css";
 
-// Printable report of one month: summary, expenses per category (with budget and the average of
-// the 3 months before), bills, biggest expenses and every transaction.
+// Printable one-page report of a month: summary, warnings (counted twice, not in the bank) and
+// expenses per category with budget and the average of the months before.
 // Rendered outside the app (portal) only while printing; the browser's print dialog can also
 // save it as a PDF. onDone is called when the dialog closes.
 function MonthReport({ items, monthKey, budgets = {}, recurring = [], home = null, onDone }) {
@@ -37,12 +36,11 @@ function MonthReport({ items, monthKey, budgets = {}, recurring = [], home = nul
   const day = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(LOCALES[lang], { day: "numeric", month: "short" });
   const category = (key) => t.categories[key] || key;
 
-  const monthItems = items.filter((item) => item.monthKey === monthKey).sort((a, b) => a.date.localeCompare(b.date));
+  const monthItems = items.filter((item) => item.monthKey === monthKey);
   const sum = (list) => list.reduce((total, item) => total + item.amount, 0);
   const expenses = monthItems.filter((item) => item.type === "expense");
-  const incomes = monthItems.filter((item) => item.type === "income");
+  const totalIncome = sum(monthItems.filter((item) => item.type === "income"));
   const transfers = monthItems.filter((item) => item.type === "transfer");
-  const totalIncome = sum(incomes);
   const totalExpense = sum(expenses);
   const transfersOut = sum(transfers.filter((item) => flowOf(item) === "out"));
   const transfersIn = sum(transfers.filter((item) => flowOf(item) === "in"));
@@ -60,26 +58,13 @@ function MonthReport({ items, monthKey, budgets = {}, recurring = [], home = nul
   // "Left" in total: only the categories that have a budget
   const spentInBudgeted = categoryRows.filter((row) => row.budget > 0).reduce((total, row) => total + row.amount, 0);
 
-  const bills = billStatuses(recurring, items, monthKey, new Date(), home?.balance || null).rows;
   const missing = notInBank(withBankNames(items, recurring), home?.balance || null);
   const unconfirmed = monthItems.filter((item) => missing.has(item.id));
-  const biggest = [...expenses].sort((a, b) => b.amount - a.amount).slice(0, 10);
   // Payments counted twice (your entry + the bank's) – the totals above include both
   const doubles = findDuplicatePairs(withBankNames(items, recurring)).filter(
     ({ bank, manual }) => bank.monthKey === monthKey || manual.monthKey === monthKey
   );
-  const doubleIds = new Set(doubles.map(({ manual }) => manual.id));
   const doubleSum = doubles.reduce((total, { manual }) => total + (manual.monthKey === monthKey ? manual.amount : 0), 0);
-
-  const billLabel = (row) => {
-    const income = row.entry.type === "income";
-    if (row.status === "paid") return income ? t.billReceived : t.billPaid;
-    if (row.status === "unpaid") return income ? t.billNotReceived : t.billUnpaid;
-    if (row.status === "notInBank") return t.billNotInBank;
-    if (row.status === "upcoming") return t.billUpcoming;
-    if (row.status === "skipped") return t.billSkipped;
-    return t.billUnknown;
-  };
 
   const bankBalance = home?.balance && home.balance.date >= `${monthKey}-01` ? home.balance : null;
 
@@ -186,106 +171,6 @@ function MonthReport({ items, monthKey, budgets = {}, recurring = [], home = nul
         </table>
       </section>
 
-      <div className="report-columns">
-        {incomes.length > 0 ? (
-          <section>
-            <h2>{t.income}</h2>
-            <table>
-              <tbody>
-                {incomes.map((item) => (
-                  <tr key={item.id}>
-                    <td className="nowrap">{day(item.date)}</td>
-                    <td>{item.description}</td>
-                    <td className="num">{money(item.amount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        ) : null}
-
-        {biggest.length > 0 ? (
-          <section>
-            <h2>{t.reportBiggest}</h2>
-            <table>
-              <tbody>
-                {biggest.map((item) => (
-                  <tr key={item.id} className={doubleIds.has(item.id) ? "double" : ""}>
-                    <td className="nowrap">{day(item.date)}</td>
-                    <td>
-                      {item.description}
-                      {doubleIds.has(item.id) ? ` (${t.reportDoubleMark})` : ""}
-                    </td>
-                    <td className="num">{money(item.amount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        ) : null}
-      </div>
-
-      {bills.length > 0 ? (
-        <section>
-          <h2>{t.reportBills}</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>{t.description}</th>
-                <th>{t.reportDue}</th>
-                <th>{t.reportStatus}</th>
-                <th className="num">{t.amount}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {bills.map((row) => (
-                <tr key={row.entry.id} className={`bill-${row.status}`}>
-                  <td>{row.entry.description}</td>
-                  <td className="nowrap">{day(row.due)}</td>
-                  <td>
-                    {billLabel(row)}
-                    {row.match ? ` · ${day(row.match.date)}` : ""}
-                  </td>
-                  <td className="num">{money(row.match ? row.match.amount : row.entry.amount)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      ) : null}
-
-      <section className="report-all">
-        <h2>
-          {t.reportAll} ({monthItems.length})
-        </h2>
-        <table>
-          <thead>
-            <tr>
-              <th>{t.date}</th>
-              <th>{t.description}</th>
-              <th>{t.category}</th>
-              <th className="num">{t.amount}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {monthItems.map((item) => (
-              <tr key={item.id}>
-                <td className="nowrap">{item.date}</td>
-                <td>
-                  {item.description}
-                  {missing.has(item.id) ? " !" : ""}
-                  {doubleIds.has(item.id) ? ` (${t.reportDoubleMark})` : ""}
-                </td>
-                <td>{category(item.category)}</td>
-                <td className="num">
-                  {signOf(item)}
-                  {money(item.amount)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
     </div>,
     document.body
   );
