@@ -34,7 +34,10 @@ Installable on your phone as a PWA. UI in Swedish, Polish and English.
   e.g. "santander" for "MG leasing"). They are learned when an import merges a bank payment into a
   bill's transaction, and can be typed in Settings. With a bank name the bill is matched by name,
   so its amount may change (±25 % from 1 000 kr) and the bank may take it up to 20 days after the due day.
-  Needs the updated `firestore.rules`. Översikt warns about
+  Needs the updated `firestore.rules`.
+- **Monthly report:** "Print report" in Month prints the selected month (or saves it as PDF from the
+  print dialog): summary, bank balance, expenses per category with budget and the average of the
+  months before, income, biggest expenses, bills with status and every transaction. Översikt warns about
   unpaid bills this month and last month
 - **Duplicate finder** (Month): payments that are in the app twice – from the bank import and
   entered by you – with "Delete mine" (keeps the bank's), "Not a duplicate", or delete all at once

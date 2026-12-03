@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { deleteDoc, doc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { useI18n } from "../i18n";
@@ -11,6 +11,7 @@ import TypeOptions from "./TypeOptions";
 import { amountClass, signOf, typeLabel } from "../txType";
 import BillsCard from "./BillsCard";
 import DuplicateFinder from "./DuplicateFinder";
+import MonthReport from "./MonthReport";
 import { notInBank, withBankNames } from "../bankImport";
 import { useHomeDoc } from "../useHomeDoc";
 import { useRecurring } from "../useRecurring";
@@ -108,6 +109,8 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank, initialMonth }) {
   const [query, setQuery] = useState("");
   const [filterCategory, setFilterCategory] = useState("all");
   const [allMonths, setAllMonths] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const stopPrinting = useCallback(() => setPrinting(false), []);
 
   const grouped = items.reduce((groups, item) => {
     if (!groups[item.monthKey]) groups[item.monthKey] = [];
@@ -246,16 +249,32 @@ function ExpenseList({ homeId, budgets = {}, onCheckBank, initialMonth }) {
 
       <BudgetBars budgets={budgets} spent={spentByCategory(currentExpenses)} />
 
-      <label className="month">
-        {t.month}
-        <select value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)}>
-          {monthOptions.map((month) => (
-            <option key={month} value={month}>
-              {month}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="month-row">
+        <label className="month">
+          {t.month}
+          <select value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)}>
+            {monthOptions.map((month) => (
+              <option key={month} value={month}>
+                {month}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="quiet print-button" onClick={() => setPrinting(true)}>
+          {t.printReport}
+        </button>
+      </div>
+
+      {printing ? (
+        <MonthReport
+          items={items}
+          monthKey={selectedMonth}
+          budgets={budgets}
+          recurring={recurring}
+          home={home}
+          onDone={stopPrinting}
+        />
+      ) : null}
 
       <div className="tx-filter">
         <input
