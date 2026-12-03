@@ -190,9 +190,10 @@ function BankImport({ homeId, open: openProp, onOpenChange }) {
           if (row.mode === "merge" && row.duplicateOf) {
             // Your own transaction stays (description, category, type) but gets the bank's
             // exact amount and date, and the import id so the next import recognises it
-            // A bill you marked "paid now" (late) keeps its own date – the November bill stays in
-            // November – and remembers the day the bank booked it
-            const late = Boolean(row.duplicateOf.paidOn);
+            // A late payment keeps its own date – the November bill paid on 3 December stays in
+            // November – and remembers the day the bank booked it: when you marked it "paid now",
+            // or when the bank booked it in another month than your entry
+            const late = Boolean(row.duplicateOf.paidOn) || row.date.slice(0, 7) !== row.duplicateOf.date.slice(0, 7);
             batch.update(doc(db, "homes", homeId, "expenses", row.duplicateOf.id), {
               amount: row.amount,
               ...(late ? { bankDate: row.date } : { date: row.date }),
