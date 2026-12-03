@@ -1,0 +1,366 @@
+/* "Planning": until payday + month forecast (Overview) */
+.plan-card {
+  margin-bottom: 18px;
+}
+
+.plan-card h3 {
+  margin: 0 0 12px;
+}
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.plan-part {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  border-radius: 16px;
+  background: #f7f3ee;
+}
+
+.plan-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-weight: 650;
+}
+
+.plan-head small,
+.plan-label {
+  color: #8a7968;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.plan-label {
+  display: block;
+  margin: 10px 0 2px;
+}
+
+.plan-big {
+  display: block;
+  font-size: 1.9rem;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.plan-sub {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: #6b5e52;
+}
+
+.plan-lines {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.plan-lines li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(42, 33, 24, 0.07);
+  font-size: 0.9rem;
+}
+
+.plan-lines small {
+  color: #8a7968;
+  font-size: 0.75rem;
+}
+
+.plan-lines strong {
+  white-space: nowrap;
+}
+
+.plan-lines .plan-bill {
+  padding: 3px 0 3px 12px;
+  border-bottom: none;
+  color: #6b5e52;
+  font-size: 0.82rem;
+}
+
+.plan-hint {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: #6b5e52;
+}
+
+.plan-foot {
+  margin: auto 0 0;
+  padding-top: 12px;
+  font-size: 0.75rem;
+  color: #8a7968;
+}
+
+.plan-update {
+  align-self: flex-start;
+  margin-top: 10px;
+}
+
+.plan-balance-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.plan-balance-form input {
+  flex: 1;
+  min-width: 140px;
+  height: 42px;
+  border: 1px solid rgba(42, 33, 24, 0.16);
+  background: #fff;
+  color: #2a2118;
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+
+.plan-balance-form input[aria-invalid="true"] {
+  border-color: #9a3412;
+}
+
+.plan-chips {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.plan-chips li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fffdfb;
+  border: 1px solid rgba(42, 33, 24, 0.08);
+  font-size: 0.8rem;
+}
+
+.plan-warnings {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.plan-warnings li {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #fbe9df;
+  color: #9a3412;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+@media (max-width: 800px) {
+  .plan-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .plan-balance-form input {
+    font-size: 16px; /* stops iOS from zooming on focus */
+  }
+}
+
+/* Översikt: summary with two numbers and a way into Planera */
+.plan-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: stretch;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.plan-summary-part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 14px;
+  background: #f7f3ee;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-summary-part .plan-label {
+  margin: 0;
+}
+
+.plan-summary-part .plan-big {
+  font-size: 1.45rem;
+}
+
+.plan-summary-part small {
+  color: #8a7968;
+  font-size: 0.78rem;
+}
+
+.plan-summary-more {
+  align-self: center;
+  white-space: nowrap;
+}
+
+@media (max-width: 800px) {
+  .plan-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .plan-summary-more {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+}
+
+/* ---------- Planera tab ---------- */
+.plan-page-title {
+  margin: 0 0 14px;
+  font-size: 1.6rem;
+  letter-spacing: -0.03em;
+}
+
+.plan-section {
+  margin-bottom: 18px;
+}
+
+/* ---------- What if ---------- */
+.whatif-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 28px;
+}
+
+.whatif-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.whatif-head small {
+  color: #8a7968;
+  font-weight: 500;
+}
+
+.whatif-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 10px;
+}
+
+.whatif-slider input[type="range"] {
+  width: 100%;
+  accent-color: #2a2118;
+  height: 28px;
+}
+
+.whatif-slider span {
+  text-align: right;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.whatif-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #f1f4e6;
+}
+
+.whatif-result.worse {
+  background: #fbe9df;
+}
+
+.whatif-result strong {
+  font-size: 1.1rem;
+  letter-spacing: -0.01em;
+}
+
+.whatif-result span {
+  font-size: 0.88rem;
+  color: #4d4a2e;
+}
+
+.whatif-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (max-width: 800px) {
+  .whatif-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Översikt: bills not paid */
+.unpaid-alert {
+  grid-column: 1 / -1;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 12px;
+  background: #c2410c;
+  color: #fff7ed;
+  font: inherit;
+  font-weight: 650;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Your payments after the last bank statement – only a newer file can check them */
+.unchecked-alert {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 10px 14px;
+  border: 1px solid #f59e0b;
+  border-radius: 12px;
+  background: #fef3c7;
+  color: #78350f;
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.unchecked-alert strong {
+  white-space: nowrap;
+}
+
+/* Forecast based on too little history */
+.plan-thin {
+  display: block;
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #fbf0e4;
+  color: #7c2d12;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
